@@ -662,6 +662,8 @@
   var CORKBOARD_SCRIPT = "Before we go over the script, pin all the sheets on the corkboard so they are easy to see: the event order, the section diagram, the timeline, and the server packet.";
   var ALLERGY_CAPTAIN_DROP = "If there are any severe allergies, Jason drops off those plates himself.";
   var FLOOR_LINE = "All staff on the floor 15 minutes before start.";
+  var CLOSING_SIDEWORK_LINE = "As soon as we can, we start on closing side work. It might just be one person from the team if we need to stay in the room. If you finish your side work, see who needs help. We work as a team.";
+  var LATER_SLOTS_LINE = "Server sections, named staffing, and opening and closing duties are later slots. We will fill those in day-of.";
 
   function corkboardPacketStep() {
     return {
@@ -676,7 +678,18 @@
     parts.push({ text: text, known: known !== false });
   }
 
+  // Every path ends with the later-slots line. The closing side work line goes right before it.
   function buildSpokenScript(f) {
+    var lines = spokenScriptParts(f);
+    var at = -1;
+    lines.forEach(function (l, i) { if (l.text === LATER_SLOTS_LINE) at = i; });
+    var part = { text: CLOSING_SIDEWORK_LINE, known: true };
+    if (at >= 0) lines.splice(at, 0, part);
+    else lines.push(part);
+    return lines;
+  }
+
+  function spokenScriptParts(f) {
     var lines = [];
     var who = f.mgr || "the manager";
     var contact = spokenContact(f.contact);
@@ -696,7 +709,7 @@
       speak(lines, "Do not clear dessert plates. Dessert is Chocolate Decadence, which is already gluten free. Coffee and hot tea stay through speeches. [ask] when decaf goes out if it is not with the regular coffee.", false);
       speak(lines, "The event order books dinner from 7:00 to 11:00. The rundown card still says 7:00 to 9:00. [ask] which window is live.", false);
       speak(lines, "After service, client linen, florals, and chargers go back to Camellia B. That storage is held Saturday morning. Pickup time is still to be confirmed. [ask]", false);
-      speak(lines, "Server sections, named staffing, and opening and closing duties are later slots. We will fill those in day-of.");
+      speak(lines, LATER_SLOTS_LINE);
       return lines;
     }
     if (f.kind === "tsae") {
@@ -710,7 +723,7 @@
       speak(lines, "[ask] who calls service at 12:20, and who calls any later course around the 12:30 welcome and the 12:55 awards. " + serviceCueScriptLine(f.blob).text + " [ask] kitchen fire times, and whether dessert is pre-set or held until after 12:55.", false);
       speak(lines, "House standard is serve left, clear right, unless " + who + " says otherwise. [ask] if there is a head table or stage tables first.", false);
       speak(lines, "[ask] any vendor, sponsor, or staff meals, and where they eat.", false);
-      speak(lines, "Server sections, named staffing, and opening and closing duties are later slots. We will fill those in day-of.");
+      speak(lines, LATER_SLOTS_LINE);
       return lines;
     }
     if (f.kind === "tsae-plated") {
@@ -724,7 +737,7 @@
       speak(lines, "[ask] who calls service at 12:20, and who calls any later pause around the 12:30 welcome and the 12:55 awards. " + serviceCueScriptLine(f.blob).text + " [ask] kitchen fire times. Dessert is pre-set, so it does not wait until after the awards.", false);
       speak(lines, "House standard is serve left, clear right, unless " + who + " says otherwise. [ask] if there is a head table or stage tables first.", false);
       speak(lines, "[ask] any vendor, sponsor, or staff meals, and where they eat.", false);
-      speak(lines, "Server sections, named staffing, and opening and closing duties are later slots. We will fill those in day-of.");
+      speak(lines, LATER_SLOTS_LINE);
       return lines;
     }
     if (f.kind === "elements") {
@@ -740,7 +753,7 @@
       speak(lines, "Head table first: [ask].", false);
       speak(lines, "House standard is serve left, clear right, unless the event order says otherwise.");
       speak(lines, "Vendor or staff meals: [ask]. There is a candle-light performance with no flame, a photobooth, a 360 camera, and an outside DJ on the right of the stage.", false);
-      speak(lines, "Server sections, named staffing, and opening and closing duties are later slots. We will fill those in day-of.");
+      speak(lines, LATER_SLOTS_LINE);
       return lines;
     }
 
@@ -782,7 +795,7 @@
     if (f.staff) speak(lines, f.staff + ".");
     else speak(lines, "Vendor or staff meals: [ask].", false);
     if (f.storage) speak(lines, "Storage: " + f.storage + ".");
-    speak(lines, "Server sections, named staffing, and opening and closing duties are later slots. We will fill those in day-of.");
+    speak(lines, LATER_SLOTS_LINE);
     return lines;
   }
 
@@ -1100,6 +1113,31 @@
     });
     if (idx >= 0) out.s.splice(idx + 1, 0, line);
     else out.s.unshift(line);
+    return out;
+  }
+
+  function editLineText(l) {
+    return [l && l.h].concat((l && l.s) || []).map(function (p) { return String(p || ""); }).join(" ");
+  }
+
+  // Saved per-event script edits: add the closing side work line right before the later-slots line if it is missing.
+  // buildEdits splits sentences across h and s, so match the joined text, not h alone.
+  function ensureClosingSideworkEdits(ed) {
+    var out = JSON.parse(JSON.stringify(ed && typeof ed === "object" ? ed : { a: [], s: [], q: [] }));
+    if (!Array.isArray(out.s)) out.s = [];
+    var has = out.s.some(function (l) {
+      var text = editLineText(l);
+      return text.indexOf(CLOSING_SIDEWORK_LINE) >= 0 || /we start on closing side work/i.test(text);
+    });
+    if (has) return out;
+    var idx = -1;
+    out.s.forEach(function (l, i) {
+      var text = editLineText(l);
+      if (text.indexOf(LATER_SLOTS_LINE) >= 0 || /later slots/i.test(text)) idx = i;
+    });
+    var line = { h: CLOSING_SIDEWORK_LINE, s: [] };
+    if (idx >= 0) out.s.splice(idx, 0, line);
+    else out.s.push(line);
     return out;
   }
 
@@ -1659,6 +1697,8 @@
     buildPreShift: buildPreShift,
     CORKBOARD_SCRIPT: CORKBOARD_SCRIPT,
     FLOOR_LINE: FLOOR_LINE,
+    CLOSING_SIDEWORK_LINE: CLOSING_SIDEWORK_LINE,
+    ensureClosingSideworkEdits: ensureClosingSideworkEdits,
     ALLERGY_CAPTAIN_DROP: ALLERGY_CAPTAIN_DROP,
     corkboardPacketStep: corkboardPacketStep,
     serviceCueFromEO: serviceCueFromEO,

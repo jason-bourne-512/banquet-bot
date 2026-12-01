@@ -55,6 +55,7 @@ assert.ok((priced.packet.specials || []).some(function (s) { return s.text === P
 assert.ok(priced.script.some(function (l) { return /\[ask\].*wine needs to be chilled/i.test(l.text); }), "generic wine line asks if chilling is needed");
 assert.equal(priced.script[0].text, PreShift.CORKBOARD_SCRIPT, "generic script starts by pinning the corkboard");
 assert.ok(priced.script.some(function (l) { return /later slots/i.test(l.text); }), "generic script keeps later slots");
+assertClosingSidework(priced.script, "generic builder meal");
 assert.equal(priced.packet.steps[0].label, "PIN THE CORKBOARD");
 assert.ok(!priced.questions.some(function (q) { return /section/i.test(q.q); }), "do not ask section assignments now");
 const pricedCue = priced.questions.find(function (q) { return /strictly on the timeline/i.test(q.q); });
@@ -198,6 +199,8 @@ if (fs.existsSync(rundownPath)) {
   assert.ok(ts.script.length && ts.analysis.length && ts.questions.length, "live TSAE is complete");
   assert.equal(em.script[0].text, PreShift.CORKBOARD_SCRIPT);
   assert.equal(ts.script[0].text, PreShift.CORKBOARD_SCRIPT);
+  assertClosingSidework(ts.script, "live TSAE 12/4");
+  assertClosingSidework(em.script, "live Emerson");
   assert.equal(em.packet.steps[0].label, "PIN THE CORKBOARD");
   assert.equal(ts.packet.steps[0].label, "PIN THE CORKBOARD");
   assert.ok(em.script.some(function (l) { return l.text.indexOf(PreShift.ALLERGY_CAPTAIN_DROP) >= 0; }));
@@ -233,6 +236,7 @@ if (fs.existsSync(rundownPath)) {
   assert.ok(!/no guarantee on the card yet/i.test(tsScript));
   const el12 = live.find(function (m) { return /12 Elements/i.test(m.group); });
   assert.ok(el12, "live rundown should include 12 Elements from Dec 5");
+  assertClosingSidework(el12.script, "live 12 Elements 12/5");
   const elScript = el12.script.map(function (l) { return l.text; }).join(" ");
   const elText = allText(el12);
   assert.match(elScript, /172/);
@@ -326,6 +330,16 @@ assert.equal(PreShift.CLOSING_DUTIES.length, 13);
 assert.ok(PreShift.splitDuties(2, ["Chill the white wine"])[0].opening.indexOf("Chill the white wine") >= 0);
 assert.ok(PreShift.RETIRED_DUTIES.every(function (d) { return PreShift.OPENING_DUTIES.concat(PreShift.CLOSING_DUTIES).indexOf(d) < 0; }));
 
+// Closing side work line: on every plated script, immediately before the later-slots line
+assert.equal(PreShift.CLOSING_SIDEWORK_LINE, "As soon as we can, we start on closing side work. It might just be one person from the team if we need to stay in the room. If you finish your side work, see who needs help. We work as a team.");
+function assertClosingSidework(script, label) {
+  const texts = script.map(function (l) { return l.text; });
+  const at = texts.indexOf(PreShift.CLOSING_SIDEWORK_LINE);
+  assert.ok(at >= 0, label + " script needs the closing side work line");
+  assert.equal(texts.filter(function (t) { return t === PreShift.CLOSING_SIDEWORK_LINE; }).length, 1, label + " closing side work line appears once");
+  assert.match(texts[at + 1] || "", /later slots/i, label + " closing side work line sits right before later slots");
+}
+
 // Floor line: right after the corkboard in every script branch, never a duty
 assert.equal(PreShift.FLOOR_LINE, "All staff on the floor 15 minutes before start.");
 [
@@ -337,8 +351,10 @@ assert.equal(PreShift.FLOOR_LINE, "All staff on the floor 15 minutes before star
 ].forEach(function (sample) {
   const built = PreShift.buildPreShift(Object.assign({ tag: "Plated Lunch", menu: "Plated Lunch", foot: {} }, sample));
   assert.equal(built.script[1].text, PreShift.FLOOR_LINE, sample.group + " script needs the floor line");
+  assertClosingSidework(built.script, sample.group);
 });
 meals.forEach(function (m) { assert.equal(m.script[1].text, PreShift.FLOOR_LINE, m.group + " script needs the floor line"); });
+meals.forEach(function (m) { assertClosingSidework(m.script, m.group); });
 assert.ok(!/on the floor/i.test(PreShift.OPENING_DUTIES.concat(PreShift.CLOSING_DUTIES).join(" ")));
 
 // Duty assigner helpers
@@ -397,6 +413,13 @@ const fixedEdits = PreShift.ensureFloorEdits(staleEdits);
 assert.deepEqual(staleEdits.s.map(function (l) { return l.h; }), [PreShift.CORKBOARD_SCRIPT, "Existing custom script."], "ensureFloorEdits does not change the object passed in");
 assert.deepEqual(fixedEdits.s.map(function (l) { return l.h; }), [PreShift.CORKBOARD_SCRIPT, PreShift.FLOOR_LINE, "Existing custom script."]);
 assert.deepEqual(PreShift.ensureFloorEdits(fixedEdits).s.map(function (l) { return l.h; }), fixedEdits.s.map(function (l) { return l.h; }), "does not insert the floor line twice");
+const laterSlotsSaved = { h: "Server sections, named staffing, and opening and closing duties are later slots.", s: ["We will fill those in day-of."] };
+const closedEdits = PreShift.ensureClosingSideworkEdits({ a: [], s: [{ h: "Custom.", s: [] }, laterSlotsSaved], q: [] });
+assert.equal(closedEdits.s[1].h, PreShift.CLOSING_SIDEWORK_LINE, "saved edits get the closing line before later slots");
+assert.equal(closedEdits.s[2].h, laterSlotsSaved.h, "later-slots line stays after the closing line");
+assert.equal(PreShift.ensureClosingSideworkEdits(closedEdits).s.length, closedEdits.s.length, "closing line is not inserted twice");
+const unsplitLater = PreShift.ensureClosingSideworkEdits({ a: [], s: [{ h: "Custom.", s: [] }, { h: "Server sections, named staffing, and opening and closing duties are later slots. We will fill those in day-of.", s: [] }], q: [] });
+assert.equal(unsplitLater.s[1].h, PreShift.CLOSING_SIDEWORK_LINE, "unsplit later-slots heading also gets the closing line before it");
 const noCork = PreShift.ensureFloorEdits({ a: [], s: [{ h: "Just a note.", s: [] }], q: [] });
 assert.equal(noCork.s[0].h, PreShift.FLOOR_LINE);
 
