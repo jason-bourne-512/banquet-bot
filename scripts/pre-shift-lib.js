@@ -678,14 +678,17 @@
     parts.push({ text: text, known: known !== false });
   }
 
-  // Every path ends with the later-slots line. The closing side work line goes right before it.
+  // The closing side work line opens the talk, once, after the corkboard and floor lines.
+  function openingTalkIndex(lines) {
+    var at = 0;
+    if (lines[0] && lines[0].text === CORKBOARD_SCRIPT) at = 1;
+    if (lines[at] && lines[at].text === FLOOR_LINE) at += 1;
+    return at;
+  }
+
   function buildSpokenScript(f) {
-    var lines = spokenScriptParts(f);
-    var at = -1;
-    lines.forEach(function (l, i) { if (l.text === LATER_SLOTS_LINE) at = i; });
-    var part = { text: CLOSING_SIDEWORK_LINE, known: true };
-    if (at >= 0) lines.splice(at, 0, part);
-    else lines.push(part);
+    var lines = spokenScriptParts(f).filter(function (l) { return l.text !== CLOSING_SIDEWORK_LINE; });
+    lines.splice(openingTalkIndex(lines), 0, { text: CLOSING_SIDEWORK_LINE, known: true });
     return lines;
   }
 
@@ -1120,24 +1123,38 @@
     return [l && l.h].concat((l && l.s) || []).map(function (p) { return String(p || ""); }).join(" ");
   }
 
-  // Saved per-event script edits: add the closing side work line right before the later-slots line if it is missing.
+  function isClosingSideworkEdit(l) {
+    var text = editLineText(l);
+    return text.indexOf(CLOSING_SIDEWORK_LINE) >= 0 || /we start on closing side work/i.test(text);
+  }
+
+  function isCorkboardEdit(l) {
+    var text = editLineText(l);
+    return text.indexOf(CORKBOARD_SCRIPT) >= 0 || /pin all the sheets on the corkboard/i.test(text);
+  }
+
+  function openingTalkEditIndex(rows) {
+    var at = 0;
+    if (rows[0] && isCorkboardEdit(rows[0])) at = 1;
+    if (rows[at] && scriptHasFloorLine([rows[at] && rows[at].h].concat((rows[at] && rows[at].s) || []))) at += 1;
+    return at;
+  }
+
+  // Saved per-event script edits: the closing side work line opens the talk, after corkboard and floor.
+  // If an older save still has it near later-slots, move it. Keep only one copy.
   // buildEdits splits sentences across h and s, so match the joined text, not h alone.
   function ensureClosingSideworkEdits(ed) {
     var out = JSON.parse(JSON.stringify(ed && typeof ed === "object" ? ed : { a: [], s: [], q: [] }));
     if (!Array.isArray(out.s)) out.s = [];
-    var has = out.s.some(function (l) {
-      var text = editLineText(l);
-      return text.indexOf(CLOSING_SIDEWORK_LINE) >= 0 || /we start on closing side work/i.test(text);
+    var kept = [];
+    var existing = null;
+    out.s.forEach(function (l) {
+      if (isClosingSideworkEdit(l)) {
+        if (!existing) existing = l;
+      } else kept.push(l);
     });
-    if (has) return out;
-    var idx = -1;
-    out.s.forEach(function (l, i) {
-      var text = editLineText(l);
-      if (text.indexOf(LATER_SLOTS_LINE) >= 0 || /later slots/i.test(text)) idx = i;
-    });
-    var line = { h: CLOSING_SIDEWORK_LINE, s: [] };
-    if (idx >= 0) out.s.splice(idx, 0, line);
-    else out.s.push(line);
+    kept.splice(openingTalkEditIndex(kept), 0, existing || { h: CLOSING_SIDEWORK_LINE, s: [] });
+    out.s = kept;
     return out;
   }
 

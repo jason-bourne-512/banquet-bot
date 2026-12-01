@@ -330,14 +330,19 @@ assert.equal(PreShift.CLOSING_DUTIES.length, 13);
 assert.ok(PreShift.splitDuties(2, ["Chill the white wine"])[0].opening.indexOf("Chill the white wine") >= 0);
 assert.ok(PreShift.RETIRED_DUTIES.every(function (d) { return PreShift.OPENING_DUTIES.concat(PreShift.CLOSING_DUTIES).indexOf(d) < 0; }));
 
-// Closing side work line: on every plated script, immediately before the later-slots line
+// Closing side work line: on every plated script, once, at the opening of the talk (after corkboard and floor)
 assert.equal(PreShift.CLOSING_SIDEWORK_LINE, "As soon as we can, we start on closing side work. It might just be one person from the team if we need to stay in the room. If you finish your side work, see who needs help. We work as a team.");
 function assertClosingSidework(script, label) {
   const texts = script.map(function (l) { return l.text; });
   const at = texts.indexOf(PreShift.CLOSING_SIDEWORK_LINE);
   assert.ok(at >= 0, label + " script needs the closing side work line");
   assert.equal(texts.filter(function (t) { return t === PreShift.CLOSING_SIDEWORK_LINE; }).length, 1, label + " closing side work line appears once");
-  assert.match(texts[at + 1] || "", /later slots/i, label + " closing side work line sits right before later slots");
+  assert.equal(texts[0], PreShift.CORKBOARD_SCRIPT, label + " still starts by pinning the corkboard");
+  assert.equal(texts[1], PreShift.FLOOR_LINE, label + " floor line stays after the corkboard");
+  assert.equal(at, 2, label + " closing side work line opens the talk, after corkboard and floor");
+  const laterAt = texts.findIndex(function (t) { return /later slots/i.test(t); });
+  assert.ok(laterAt > at, label + " later slots stay later in the script");
+  assert.ok(!/later slots/i.test(texts[at + 1] || ""), label + " closing side work line is not next to later slots");
 }
 
 // Floor line: right after the corkboard in every script branch, never a duty
@@ -414,12 +419,37 @@ assert.deepEqual(staleEdits.s.map(function (l) { return l.h; }), [PreShift.CORKB
 assert.deepEqual(fixedEdits.s.map(function (l) { return l.h; }), [PreShift.CORKBOARD_SCRIPT, PreShift.FLOOR_LINE, "Existing custom script."]);
 assert.deepEqual(PreShift.ensureFloorEdits(fixedEdits).s.map(function (l) { return l.h; }), fixedEdits.s.map(function (l) { return l.h; }), "does not insert the floor line twice");
 const laterSlotsSaved = { h: "Server sections, named staffing, and opening and closing duties are later slots.", s: ["We will fill those in day-of."] };
-const closedEdits = PreShift.ensureClosingSideworkEdits({ a: [], s: [{ h: "Custom.", s: [] }, laterSlotsSaved], q: [] });
-assert.equal(closedEdits.s[1].h, PreShift.CLOSING_SIDEWORK_LINE, "saved edits get the closing line before later slots");
-assert.equal(closedEdits.s[2].h, laterSlotsSaved.h, "later-slots line stays after the closing line");
-assert.equal(PreShift.ensureClosingSideworkEdits(closedEdits).s.length, closedEdits.s.length, "closing line is not inserted twice");
-const unsplitLater = PreShift.ensureClosingSideworkEdits({ a: [], s: [{ h: "Custom.", s: [] }, { h: "Server sections, named staffing, and opening and closing duties are later slots. We will fill those in day-of.", s: [] }], q: [] });
-assert.equal(unsplitLater.s[1].h, PreShift.CLOSING_SIDEWORK_LINE, "unsplit later-slots heading also gets the closing line before it");
+function editHeads(ed) { return ed.s.map(function (l) { return l.h; }); }
+const splitCloseParts = PreShift.CLOSING_SIDEWORK_LINE.split(/(?<=[.?!])\s+(?=[A-Z0-9])/);
+const splitClose = { h: splitCloseParts[0], s: splitCloseParts.slice(1) };
+const staleClose = PreShift.ensureClosingSideworkEdits({
+  a: [],
+  s: [
+    { h: PreShift.CORKBOARD_SCRIPT, s: [] },
+    { h: PreShift.FLOOR_LINE, s: [] },
+    { h: "Custom.", s: [] },
+    splitClose,
+    laterSlotsSaved
+  ],
+  q: []
+});
+assert.deepEqual(editHeads(staleClose), [PreShift.CORKBOARD_SCRIPT, PreShift.FLOOR_LINE, splitClose.h, "Custom.", laterSlotsSaved.h], "saved edits move a split closing line from the end to the opening of the talk");
+assert.equal(PreShift.ensureClosingSideworkEdits(staleClose).s.length, staleClose.s.length, "closing line is not inserted twice");
+const missingClose = PreShift.ensureClosingSideworkEdits({
+  a: [],
+  s: [
+    { h: PreShift.CORKBOARD_SCRIPT, s: [] },
+    { h: PreShift.FLOOR_LINE, s: [] },
+    { h: "Custom.", s: [] },
+    laterSlotsSaved
+  ],
+  q: []
+});
+assert.equal(missingClose.s[2].h, PreShift.CLOSING_SIDEWORK_LINE, "missing saved closing line is inserted at the opening of the talk");
+assert.equal(missingClose.s[4].h, laterSlotsSaved.h, "later-slots stays at the end");
+const noSetup = PreShift.ensureClosingSideworkEdits({ a: [], s: [{ h: "Custom.", s: [] }, laterSlotsSaved], q: [] });
+assert.equal(noSetup.s[0].h, PreShift.CLOSING_SIDEWORK_LINE, "without corkboard or floor, the closing line opens the script");
+assert.equal(noSetup.s[1].h, "Custom.");
 const noCork = PreShift.ensureFloorEdits({ a: [], s: [{ h: "Just a note.", s: [] }], q: [] });
 assert.equal(noCork.s[0].h, PreShift.FLOOR_LINE);
 
