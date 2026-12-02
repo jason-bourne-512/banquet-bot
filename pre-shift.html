@@ -199,8 +199,18 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 .dc-row[draggable="true"] { cursor:grab; }
 .pkt-teams tr.dc-over td { background:rgba(79,142,240,0.14); outline:2px dashed #4f8ef0; outline-offset:-2px; }
 .pkt-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
-.pkt-chip { display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:1px 4px 1px 8px; border:1px solid var(--divider); border-radius:10px; }
-.pkt-chip-x { background:none; border:0; color:var(--text-3); cursor:pointer; font-size:14px; line-height:1; padding:0 3px; }
+.pkt-chip { display:inline-flex; align-items:stretch; max-width:100%; font-size:11px; border:1px solid var(--divider); border-radius:10px; }
+.pkt-chip-label { background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; min-height:32px; min-width:32px; padding:2px 2px 2px 8px; touch-action:manipulation; }
+.pkt-chip-x { background:none; border:0; color:var(--text-3); cursor:pointer; font-size:14px; line-height:1; min-height:32px; min-width:32px; padding:0 3px; touch-action:manipulation; }
+.pkt-chip.done { border-color:var(--green); background:rgba(63,168,106,0.16); }
+.pkt-chip.done .pkt-chip-label::before { content:"\2713"; margin-right:4px; color:var(--green); font-weight:700; }
+.pkt-chip.done .pkt-chip-text { text-decoration:line-through; opacity:.7; }
+.dc-removed { margin-top:8px; }
+.dc-removed ul { list-style:none; margin:0; padding:0; }
+.dc-removed li { display:flex; align-items:center; gap:6px; font-size:12px; padding:2px 0; border-bottom:1px solid var(--divider); }
+.dc-restore { background:none; border:1px solid var(--border-h); border-radius:8px; color:var(--text-1); font-size:11px; cursor:pointer; min-height:32px; padding:0 10px; }
+#pkt-toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:1000; display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 24px); box-sizing:border-box; padding:6px 6px 6px 14px; background:#111; color:#fff; border:1px solid #555; border-radius:10px; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+#pkt-toast button { flex:none; min-height:44px; min-width:64px; background:#fff; color:#111; border:0; border-radius:8px; font-weight:700; cursor:pointer; }
 .dc-row { display:flex; align-items:center; gap:6px; font-size:12px; padding:2px 0; border-bottom:1px solid var(--divider); }
 .dc-text { flex:1; min-width:0; }
 .dc-row.miss .dc-text { color:var(--red); font-weight:600; }
@@ -251,11 +261,12 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 #pkt-print { display:none; }
 @media print {
   @page { size: letter portrait; margin: 0; }
-  html.print-pkt.print-pkt, html.print-pkt.print-pkt body.print-pkt { color-scheme:light !important; --bg:#fff !important; background:#fff !important; background-color:#fff !important; background-image:none !important; }
+  html.print-pkt.print-pkt, html.print-pkt.print-pkt body.print-pkt { color-scheme:light !important; --bg:#fff !important; background:#fff !important; background-color:#fff !important; background-image:none !important; overflow:visible !important; }
   html.print-pkt.print-pkt body.print-pkt { padding:0 !important; margin:0 !important; color:#111 !important; }
   body.print-pkt::before { display:none !important; }
   body.print-pkt > *:not(#pkt-print) { display:none !important; }
-  body.print-pkt #pkt-print { display:block !important; padding:0.4in; -webkit-box-decoration-break:clone; box-decoration-break:clone; font:9.5px/1.35 Inter, Arial, sans-serif; color:#111 !important; background:#fff; }
+  body.print-pkt #pkt-print { display:block !important; font:9.5px/1.35 Inter, Arial, sans-serif; color:#111 !important; background:#fff; }
+  .pp-main { padding:0.4in; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
   #pkt-print * { -webkit-print-color-adjust:exact; print-color-adjust:exact; color:inherit; }
   body.print-pkt #pkt-print .pkt-diagram-img.pp-light { filter:none !important; }
   .pp-miss { color:#b00 !important; font-weight:600; }
@@ -272,8 +283,15 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
   .pp-teams i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:0; }
   .pp-names { color:#333; }
   .pp-dim { color:#555; }
-  .pp-diag { margin:6px 0 2px; break-inside:avoid; }
-  .pp-diag .pkt-diag-canvas { width:80%; margin:0 auto; }
+  /* The diagram gets its own page. Margins are padding here, so the named pages stay at margin 0 */
+  @page map { size: letter portrait; margin: 0; }
+  @page mapwide { size: letter landscape; margin: 0; }
+  .pp-map { page:map; break-before:page; break-inside:avoid; padding:0.4in; }
+  .pp-map.pp-wide { page:mapwide; }
+  .pp-map .pp-h { margin-top:4px; }
+  .pp-key { display:flex; flex-wrap:wrap; gap:2px 14px; margin-bottom:6px; font-size:11px; }
+  .pp-key i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; }
+  .pp-diag .pkt-diag-canvas { width:100%; margin:0 auto; }
   .pp-diag .pkt-diagram-img { display:block !important; width:100%; filter:invert(1) hue-rotate(180deg); border:1px solid #bbb; border-radius:0; background:#fff; }
   .pp-diag object.pkt-diagram-img:not(.is-shown) { display:none !important; }
   .pp-diag .pkt-sec-layer { display:block !important; }
@@ -287,6 +305,12 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 }
 /* Safety net: closed packet sections still show if the live packet is printed */
 @media print {
+  .pkt-sheet .pkt-chip { background:#fff; color:#111; border-color:#999; }
+  .pkt-sheet .pkt-chip.done { background:#e6f4ea; border-color:#2f7a4d; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .pkt-sheet .pkt-chip.done .pkt-chip-label::before { color:#111; }
+  .pkt-sheet .pkt-chip.done .pkt-chip-text { opacity:1; }
+  .pkt-sheet .pkt-chip-label { min-height:0; padding:1px 8px; }
+  .pkt-sheet .pkt-chip-x, #pkt-toast, .pkt-sheet details.duty-chart > details.dc-removed { display:none !important; }
   .pkt-sheet details.pkt-fold:not([open])::details-content, .pkt-sheet .duty-chart:not([open])::details-content, .pkt-sheet .dc-group:not([open])::details-content { content-visibility:visible; display:block; }
   .pkt-sheet details.pkt-fold:not([open]) > :not(summary), .pkt-sheet .duty-chart:not([open]) > :not(summary), .pkt-sheet .dc-group:not([open]) > :not(summary) { display:block !important; }
   .pkt-sheet details.pkt-fold:not([open]) > table { display:table !important; }
@@ -301,7 +325,7 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 <script src="scripts/contact-privacy.js?v=1127a"></script>
 <script src="scripts/water-towers.js?v=1124d"></script>
 <script src="theme.js?v=1124c"></script>
-<script src="scripts/pre-shift-lib.js?v=1202a"></script>
+<script src="scripts/pre-shift-lib.js?v=1202b"></script>
 </head>
 <body class="bb-ref">
 <div class="page-wrap">
@@ -568,7 +592,8 @@ function fmtDate(iso) {
     try {
       if (localStorage.getItem(FLAG)) return;
       var raw = localStorage.getItem(PACKET_STORE);
-      if (!raw) return;
+      // Nothing saved yet: nothing to clear, and duties assigned later must never be stripped
+      if (raw === null) { localStorage.setItem(FLAG, "1"); return; }
       var store = JSON.parse(raw);
       if (!store || typeof store !== "object" || Array.isArray(store)) return;
       var cleaned = JSON.stringify(PreShift.clearBuiltinDuties(store));
@@ -582,10 +607,13 @@ function fmtDate(iso) {
   var SWATCH = {Yellow:"#e4c33a",Green:"#3fa86a",Blue:"#4f8ef0",Red:"#e05555",Orange:"#e2b089",Purple:"#a06ee8",Pink:"#e87aa4",Teal:"#2aa8a1",Brown:"#a5744b",Gray:"#8a9099",Gold:"#c9a227",White:"#d6d6d6"};
   function teamClass(color) { return String(color || "").toLowerCase().replace(/\s+/g, ""); }
 
-  // One chip per duty under a team's box; the x unassigns it
+  // One chip per duty under a team's box: tap it to mark done for this team, x removes it from this team
   function dutyChips(t, kind, ti) {
     return '<div class="pkt-chips" data-chips="' + kind + '" data-t="' + ti + '">' + (t[kind] || []).map(function (d) {
-      return '<span class="pkt-chip"><span>' + esc(d) + '</span><button type="button" class="pkt-chip-x" data-chip-x="' + esc(d) + '" data-duty-kind="' + kind + '" aria-label="Unassign duty">×</button></span>';
+      var done = PreShift.teamDutyDone(t, kind, d);
+      return '<span class="pkt-chip' + (done ? " done" : "") + '">' +
+        '<button type="button" class="pkt-chip-label" data-chip-done="' + esc(d) + '" data-duty-kind="' + kind + '" aria-pressed="' + done + '"><span class="pkt-chip-text">' + esc(d) + '</span></button>' +
+        '<button type="button" class="pkt-chip-x" data-chip-x="' + esc(d) + '" data-duty-kind="' + kind + '" aria-label="' + esc("Remove " + d + " from " + t.color) + '">×</button></span>';
     }).join("") + '</div>';
   }
 
@@ -706,6 +734,7 @@ function fmtDate(iso) {
       var close = root.querySelector('[data-k="closing"][data-t="' + ti + '"]');
       if (open) t.opening = open.value.split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean);
       if (close) t.closing = close.value.split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+      t.done = PreShift.pruneTeamDone(t);
     });
     var loc = root.querySelector('[data-k="location"]');
     if (loc) p.location = loc.value;
@@ -755,7 +784,8 @@ function fmtDate(iso) {
       seatsPerTable: p.seatsPerTable,
       sections: PreShift.normalizeSections(p.sections || []),
       tablePins: PreShift.normalizeTablePins(p.tablePins || {}),
-      skipDuties: p.skipDuties || []
+      skipDuties: p.skipDuties || [],
+      removedDuties: PreShift.normalizeRemovedDuties(p.removedDuties)
     };
     savePacketStore(all);
     return p;
@@ -894,7 +924,7 @@ function fmtDate(iso) {
           var chipBox = document.querySelector('#pkt-' + i + ' [data-chips="' + k + '"][data-t="' + el.getAttribute("data-t") + '"]');
           if (chipBox) {
             chipBox.outerHTML = dutyChips(meals[i].packetLive.teams[+el.getAttribute("data-t")], k, el.getAttribute("data-t"));
-            bindChipX(i, meals);
+            bindChips(i, meals);
           }
           var dc = document.querySelector('#pkt-' + i + ' .duty-chart'), wasOpen = dc && dc.open;
           if (dc) { dc.outerHTML = dutyChart(meals[i].packetLive, i); bindDutyChart(i, meals); }
@@ -942,6 +972,8 @@ function fmtDate(iso) {
           var specD = pD.teams.filter(function (_t, k) { return k !== ti; }).map(function (t) { return { color: t.color, names: t.names }; });
           Object.keys(pD.assignments || {}).forEach(function (k) { if (pD.assignments[k] === gone) pD.assignments[k] = ""; });
           pD.sections = (pD.sections || []).filter(function (b) { return b.team !== gone; });
+          // A later team on the same color must not inherit these
+          pD.removedDuties = (pD.removedDuties || []).filter(function (e) { return e.team !== gone; });
           if (inkState[i] && inkState[i].team === gone) inkState[i].team = "";
           rebuildTeams(i, meals, pD, specD);
           return;
@@ -980,12 +1012,16 @@ function fmtDate(iso) {
           next2.forEach(function (t, ti) {
             if (names2[ti]) t.names = names2[ti];
             t.opening = (p2.teams[ti].opening || []).slice(); t.closing = (p2.teams[ti].closing || []).slice();
+            t.done = PreShift.pruneTeamDone(p2.teams[ti]);
           });
           p2.teams = next2;
           var all2 = loadPacketStore();
           all2[p2.key] = all2[p2.key] || {};
           all2[p2.key].teams = p2.teams;
           all2[p2.key].teamCount = p2.teams.length;
+          p2.removedDuties = (p2.removedDuties || []).filter(function (e) { return next2.some(function (t) { return t.color === e.team; }); });
+          all2[p2.key].removedDuties = p2.removedDuties;
+          hideToast();
           savePacketStore(all2);
           redrawPacket(i, meals);
         }
@@ -1010,7 +1046,7 @@ function fmtDate(iso) {
     next.forEach(function (t, ti) {
       t.color = spec[ti].color; if (spec[ti].names) t.names = spec[ti].names;
       var old = (p.teams || []).filter(function (o) { return o.color === t.color; })[0];
-      if (old) { t.opening = (old.opening || []).slice(); t.closing = (old.closing || []).slice(); }
+      if (old) { t.opening = (old.opening || []).slice(); t.closing = (old.closing || []).slice(); t.done = PreShift.pruneTeamDone(old); }
     });
     p.teams = next;
     meals[i].packetLive = p;
@@ -1020,6 +1056,8 @@ function fmtDate(iso) {
     all[p.key].teamCount = p.teams.length;
     all[p.key].assignments = p.assignments;
     all[p.key].sections = PreShift.normalizeSections(p.sections || []);
+    all[p.key].removedDuties = p.removedDuties || [];
+    hideToast();
     savePacketStore(all);
     redrawPacket(i, meals);
   }
@@ -1035,6 +1073,7 @@ function fmtDate(iso) {
     if (swap) swap.color = old;
     Object.keys(p.assignments || {}).forEach(function (k) { p.assignments[k] = map(p.assignments[k]); });
     (p.sections || []).forEach(function (b) { b.team = map(b.team); });
+    (p.removedDuties || []).forEach(function (e) { e.team = map(e.team); });
     if (inkState[i] && inkState[i].team) inkState[i].team = map(inkState[i].team);
     var all = loadPacketStore();
     all[p.key] = all[p.key] || {};
@@ -1042,6 +1081,8 @@ function fmtDate(iso) {
     all[p.key].teamCount = p.teams.length;
     all[p.key].assignments = p.assignments;
     all[p.key].sections = PreShift.normalizeSections(p.sections || []);
+    all[p.key].removedDuties = p.removedDuties || [];
+    hideToast();
     savePacketStore(all);
     redrawPacket(i, meals);
   }
@@ -1207,20 +1248,19 @@ function fmtDate(iso) {
     var master = masterDuties(), skip = (p.skipDuties || []).map(dkey);
     return ["opening", "closing"].map(function (kind) {
       var seen = {}, rows = [];
-      function owner(t) {
-        var hit = (p.teams || []).filter(function (tm) { return (tm[kind] || []).some(function (x) { return dkey(x) === dkey(t); }); })[0];
-        return hit ? hit.color : "";
+      function owners(t) {
+        return (p.teams || []).filter(function (tm) { return PreShift.teamHasDuty(tm, kind, t); }).map(function (tm) { return tm.color; });
       }
-      master[kind].forEach(function (t) { seen[dkey(t)] = 1; rows.push({ text: t, team: owner(t), master: true, skip: skip.indexOf(dkey(t)) >= 0 }); });
+      master[kind].forEach(function (t) { seen[dkey(t)] = 1; rows.push({ text: t, teams: owners(t), master: true, skip: skip.indexOf(dkey(t)) >= 0 }); });
       (p.teams || []).forEach(function (tm) {
-        (tm[kind] || []).forEach(function (t) { if (!seen[dkey(t)] && t.trim()) { seen[dkey(t)] = 1; rows.push({ text: t, team: tm.color, master: false }); } });
+        (tm[kind] || []).forEach(function (t) { if (!seen[dkey(t)] && t.trim()) { seen[dkey(t)] = 1; rows.push({ text: t, teams: owners(t), master: false }); } });
       });
       return { kind: kind, rows: rows };
     });
   }
   function missingDuties(p) {
     var out = [];
-    dutyRows(p).forEach(function (g) { g.rows.forEach(function (r) { if (!r.team && !r.skip) out.push(r.text); }); });
+    dutyRows(p).forEach(function (g) { g.rows.forEach(function (r) { if (!r.teams.length && !r.skip) out.push(r.text); }); });
     return out;
   }
   function dutyChart(p, i) {
@@ -1229,31 +1269,92 @@ function fmtDate(iso) {
     return '<details class="duty-chart" data-fold="duty"' + (foldOpen(p.key, "duty", miss > 0) ? " open" : "") + '><summary>Duty chart <span class="dc-count' + (miss ? " miss" : "") + '">' +
       (miss ? miss + " not assigned" : "all assigned") + '</span></summary>' +
       dutyRows(p).map(function (g) {
-        var gMiss = g.rows.filter(function (r) { return !r.team && !r.skip; }).length;
+        var gMiss = g.rows.filter(function (r) { return !r.teams.length && !r.skip; }).length;
         return '<details class="dc-group" data-dc-kind="' + g.kind + '"' + (gMiss || dcOpen[i + g.kind] ? " open" : "") + '><summary class="dc-kind">' +
           (g.kind === "opening" ? "Opening" : "Closing") + ' <span class="dc-n">' + g.rows.length + (gMiss ? ' · <b>' + gMiss + ' not assigned</b>' : '') + '</span></summary><ul class="dc-list">' +
           g.rows.map(function (r) {
-            var state = r.team ? "" : (r.skip ? " skip" : " miss");
-            return '<li class="dc-row' + state + '" draggable="true" data-duty-kind="' + g.kind + '" data-duty="' + esc(r.text) + '"><i class="pkt-swatch" style="background:' + (SWATCH[r.team] || "transparent") + '"></i>' +
+            var state = r.teams.length ? "" : (r.skip ? " skip" : " miss");
+            var swatches = (r.teams.length ? r.teams : [""]).map(function (c) {
+              return '<i class="pkt-swatch" style="background:' + (SWATCH[c] || (c ? "#888" : "transparent")) + '"' + (c ? ' title="' + esc(c) + '" role="img" aria-label="' + esc(c) + '"' : '') + '></i>';
+            }).join("");
+            return '<li class="dc-row' + state + '" draggable="true" data-duty-kind="' + g.kind + '" data-duty="' + esc(r.text) + '"><span>' + swatches + '</span>' +
               '<span class="dc-text">' + esc(r.text) + '</span>' +
-              '<select class="dc-sel" data-duty-kind="' + g.kind + '" data-duty="' + esc(r.text) + '" aria-label="Team">' +
-                '<option value="">' + (r.skip ? "Not needed" : "Not assigned") + '</option>' +
-                teamOpts.map(function (c) { return '<option' + (c === r.team ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") +
+              '<select class="dc-sel" data-duty-kind="' + g.kind + '" data-duty="' + esc(r.text) + '" aria-label="Add to team">' +
+                '<option value="">' + (r.skip ? "Not needed" : "Add to team") + '</option>' +
+                teamOpts.filter(function (c) { return r.teams.indexOf(c) < 0; }).map(function (c) { return '<option>' + esc(c) + '</option>'; }).join("") +
                 '<option value="__skip">Not needed tonight</option>' +
               '</select>' +
               '<button type="button" class="dc-x" data-duty-del="' + esc(r.text) + '" data-duty-kind="' + g.kind + '" aria-label="Remove duty">×</button></li>';
           }).join("") + '</ul>' +
           '<input class="dc-new" data-duty-new="' + g.kind + '" placeholder="+ Add ' + g.kind + ' duty"></details>';
-      }).join("") + '</details>';
+      }).join("") + removedList(p, i) + '</details>';
+  }
+  // Duties taken off a team with the chip x, newest first. Entries for a team that is gone are not shown.
+  function removedList(p, i) {
+    var colors = (p.teams || []).map(function (t) { return t.color; });
+    var list = (p.removedDuties || []).filter(function (e) { return colors.indexOf(e.team) >= 0; }).reverse();
+    if (!list.length) return "";
+    return '<details class="dc-removed"' + (dcOpen[i + "removed"] ? " open" : "") + '><summary class="dc-kind">Removed <span class="dc-n">' + list.length + '</span></summary><ul>' +
+      list.map(function (e) {
+        return '<li><i class="pkt-swatch" style="background:' + (SWATCH[e.team] || "#888") + '"></i>' +
+          '<span class="dc-text">' + esc(e.text) + ' <span class="dc-n">' + (e.kind === "opening" ? "Opening" : "Closing") + ' · ' + esc(e.team) + (e.done ? ' · done' : '') + '</span></span>' +
+          '<button type="button" class="dc-restore" data-duty-kind="' + e.kind + '" data-duty="' + esc(e.text) + '" data-team="' + esc(e.team) + '">Restore</button></li>';
+      }).join("") + '</ul></details>';
   }
   var dcOpen = {};
+  // A team color adds the duty to that team. "__skip" or "" takes it off every team.
   function setDutyTeam(i, meals, kind, text, team) {
     var p = persistPacket(i, meals);
-    p.teams.forEach(function (tm) { tm[kind] = (tm[kind] || []).filter(function (x) { return dkey(x) !== dkey(text); }); });
     p.skipDuties = (p.skipDuties || []).filter(function (x) { return dkey(x) !== dkey(text); });
+    if (team && team !== "__skip") p.teams = PreShift.addTeamDuty(p.teams, team, kind, text);
+    else p.teams.forEach(function (tm) { p.teams = PreShift.removeTeamDuty(p.teams, tm.color, kind, text); });
     if (team === "__skip") p.skipDuties.push(text);
-    else if (team) p.teams.filter(function (tm) { return tm.color === team; }).forEach(function (tm) { tm[kind].push(text); });
     saveDutyState(i, meals, p);
+  }
+  function removeChip(i, meals, ti, kind, text) {
+    var p = persistPacket(i, meals), team = p.teams[ti];
+    if (!team) return;
+    var entry = { kind: kind, text: text, team: team.color, done: PreShift.teamDutyDone(team, kind, text) };
+    p.teams = PreShift.removeTeamDuty(p.teams, entry.team, kind, text);
+    p.removedDuties = PreShift.recordRemovedDuty(p.removedDuties, entry);
+    saveDutyState(i, meals, p);
+    showUndo(i, meals, entry);
+  }
+  function restoreDuty(i, meals, entry) {
+    hideToast();
+    var p = persistPacket(i, meals);
+    var r = PreShift.restoreRemovedDuty(p.teams, p.removedDuties, entry);
+    p.teams = r.teams;
+    p.removedDuties = r.removedDuties;
+    if (r.restored) p.skipDuties = (p.skipDuties || []).filter(function (x) { return dkey(x) !== dkey(entry.text); });
+    saveDutyState(i, meals, p);
+  }
+  var toastTimer = 0;
+  function hideToast() {
+    clearTimeout(toastTimer);
+    var old = $("pkt-toast"); if (old) old.remove();
+  }
+  function showUndo(i, meals, entry) {
+    hideToast();
+    var box = document.createElement("div");
+    box.id = "pkt-toast";
+    box.setAttribute("role", "status");
+    box.innerHTML = '<span>Removed ' + esc(entry.text) + ' from ' + esc(entry.team) + '</span><button type="button">Undo</button>';
+    box.querySelector("button").addEventListener("click", function () { restoreDuty(i, meals, entry); });
+    document.body.appendChild(box);
+    toastTimer = setTimeout(hideToast, 8000);
+  }
+  // Updates the chip in place so the page does not jump
+  function toggleChip(i, meals, b) {
+    var ti = +b.closest("[data-chips]").getAttribute("data-t");
+    var kind = b.getAttribute("data-duty-kind"), text = b.getAttribute("data-chip-done");
+    var p = persistPacket(i, meals);
+    if (!p.teams[ti]) return;
+    p.teams = PreShift.toggleTeamDone(p.teams, p.teams[ti].color, kind, text);
+    meals[i].packetLive = p;
+    var done = PreShift.teamDutyDone(persistPacket(i, meals).teams[ti], kind, text);
+    b.setAttribute("aria-pressed", String(done));
+    b.parentNode.classList.toggle("done", done);
   }
   function saveDutyState(i, meals, p) {
     meals[i].packetLive = p;
@@ -1262,6 +1363,7 @@ function fmtDate(iso) {
     all[p.key].teams = p.teams;
     all[p.key].teamCount = p.teams.length;
     all[p.key].skipDuties = p.skipDuties || [];
+    all[p.key].removedDuties = p.removedDuties || [];
     savePacketStore(all);
     var open = document.querySelector('#pkt-' + i + ' .duty-chart');
     var wasOpen = open && open.open;
@@ -1269,16 +1371,17 @@ function fmtDate(iso) {
     var dc = document.querySelector('#pkt-' + i + ' .duty-chart');
     if (dc && wasOpen) dc.open = true;
   }
-  function bindChipX(i, meals) {
+  function bindChips(i, meals) {
     var root = document.getElementById("pkt-" + i);
     if (!root) return;
-    root.querySelectorAll(".pkt-chip-x").forEach(function (b) {
-      if (b.__chipX) return;
-      b.__chipX = true;
+    root.querySelectorAll(".pkt-chip-x, .pkt-chip-label").forEach(function (b) {
+      if (b.__chip) return;
+      b.__chip = true;
       b.addEventListener("click", function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
-        setDutyTeam(i, meals, b.getAttribute("data-duty-kind"), b.getAttribute("data-chip-x"), "");
+        if (b.classList.contains("pkt-chip-label")) { toggleChip(i, meals, b); return; }
+        removeChip(i, meals, +b.closest("[data-chips]").getAttribute("data-t"), b.getAttribute("data-duty-kind"), b.getAttribute("data-chip-x"));
       });
     });
   }
@@ -1292,7 +1395,7 @@ function fmtDate(iso) {
     var DRAG_TYPE = "application/x-bb-duty";
     root.querySelectorAll(".dc-row[draggable]").forEach(function (row) {
       row.addEventListener("dragstart", function (ev) {
-        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.effectAllowed = "copy";
         ev.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ kind: row.getAttribute("data-duty-kind"), text: row.getAttribute("data-duty") }));
       });
     });
@@ -1303,7 +1406,7 @@ function fmtDate(iso) {
       tr.addEventListener("dragover", function (ev) {
         if (!isDuty(ev)) return;
         ev.preventDefault();
-        ev.dataTransfer.dropEffect = "move";
+        ev.dataTransfer.dropEffect = "copy";
         tr.classList.add("dc-over");
       });
       tr.addEventListener("dragleave", function (ev) {
@@ -1318,14 +1421,23 @@ function fmtDate(iso) {
         try { d = JSON.parse(ev.dataTransfer.getData(DRAG_TYPE)); } catch (e) {}
         var team = meals[i].packetLive && meals[i].packetLive.teams[ti];
         if (!d || !d.text || (d.kind !== "opening" && d.kind !== "closing") || !team) return;
+        if (PreShift.teamHasDuty(team, d.kind, d.text)) return;
         setDutyTeam(i, meals, d.kind, d.text, team.color);
       });
     });
-    bindChipX(i, meals);
+    bindChips(i, meals);
     root.querySelectorAll(".dc-sel").forEach(function (sel) {
       sel.addEventListener("change", function (ev) {
         ev.stopPropagation();
-        setDutyTeam(i, meals, sel.getAttribute("data-duty-kind"), sel.getAttribute("data-duty"), sel.value);
+        if (sel.value) setDutyTeam(i, meals, sel.getAttribute("data-duty-kind"), sel.getAttribute("data-duty"), sel.value);
+      });
+    });
+    root.querySelectorAll(".dc-removed").forEach(function (d) {
+      d.addEventListener("toggle", function () { dcOpen[i + "removed"] = d.open; });
+    });
+    root.querySelectorAll(".dc-restore").forEach(function (b) {
+      b.addEventListener("click", function () {
+        restoreDuty(i, meals, { kind: b.getAttribute("data-duty-kind"), text: b.getAttribute("data-duty"), team: b.getAttribute("data-team") });
       });
     });
     root.querySelectorAll(".dc-x").forEach(function (b) {
@@ -1372,12 +1484,15 @@ function fmtDate(iso) {
         .sort(function (a, b) { return a - b; }).join(", ");
     }
     function filled(a) { return (a || []).map(function (x) { return String(x || "").trim(); }).filter(Boolean); }
+    function marked(t, kind) {
+      return filled(t[kind]).map(function (d) { return PreShift.teamDutyDone(t, kind, d) ? "✓ " + d : d; });
+    }
     var teams = (p.teams || []).map(function (t, ti) {
       var names = filled(t.names), tb = tablesOf(t.color), g = loads[ti] && loads[ti].guests;
       return '<tr><td><i style="background:' + (SWATCH[t.color] || "#888") + '"></i><b>' + esc(t.color) + '</b>' +
         '<div class="pp-names">' + (names.length ? esc(names.join(" / ")) : "______ / ______") + '</div></td>' +
         '<td>' + (tb ? esc(tb) : "–") + (g ? '<div class="pp-dim">' + g + ' guests</div>' : '') + '</td>' +
-        '<td>' + esc(filled(t.opening).join(", ")) + '</td><td>' + esc(filled(t.closing).join(", ")) + '</td></tr>';
+        '<td>' + esc(marked(t, "opening").join(", ")) + '</td><td>' + esc(marked(t, "closing").join(", ")) + '</td></tr>';
     }).join("");
     var steps = (p.steps || []).map(function (st) {
       var items = filled(st.items).filter(function (x) { return !/\[ask\]/.test(x); }), owners = filled(st.owners);
@@ -1391,22 +1506,34 @@ function fmtDate(iso) {
     }).join("");
     var canvas = document.querySelector('#pkt-' + i + ' .pkt-diag-stage.has-diagram .pkt-diag-canvas');
     var diag = canvas ? '<div class="pp-diag">' + canvas.outerHTML + '</div>' : '';
+    var key = (p.teams || []).map(function (t) {
+      var names = filled(t.names);
+      return '<span><i style="background:' + (SWATCH[t.color] || "#888") + '"></i><b>' + esc(t.color) + '</b>' + (names.length ? ' ' + esc(names.join(" / ")) : '') + '</span>';
+    }).join("");
     var root = document.createElement("div");
     root.id = "pkt-print";
     root.innerHTML =
-      '<div class="pp-head">' +
+      '<div class="pp-main"><div class="pp-head">' +
         '<div class="pp-line"><b>' + esc(m.group) + '</b>' + printContact(m.contact) + (m.mgr ? ' · Manager ' + esc(m.mgr) : '') + ' · ' + esc(fmtDate(m.date)) + '</div>' +
         '<div class="pp-meta">' + esc(m.time || "") + ' · ' + esc(m.room || "") + (countPill(m.counts) ? ' · ' + esc(countPill(m.counts)) : '') + '</div></div>' +
       '<div class="pp-h">Assignments</div>' +
       '<table class="pp-teams"><thead><tr><th>Team</th><th>Tables</th><th>Opening</th><th>Closing</th></tr></thead><tbody>' + teams + '</tbody></table>' +
       '<div class="pp-cols"><div><div class="pp-h">Timeline</div><table class="pp-steps">' + steps + '</table></div>' +
         '<div>' + (specials ? '<div class="pp-h">Reminders</div><ul class="pp-sp">' + specials + '</ul>' : '') +
-        (String(p.location || "").trim() ? '<div class="pp-h">Breakdown and hotbox</div><div>' + esc(p.location) + '</div>' : '') + '</div></div>' +
-      (diag ? '<div class="pp-h">Table sections</div>' + diag : '');
+        (String(p.location || "").trim() ? '<div class="pp-h">Breakdown and hotbox</div><div>' + esc(p.location) + '</div>' : '') + '</div></div></div>' +
+      (diag ? '<div class="pp-map"><div class="pp-line"><b>' + esc(m.group) + '</b> · ' + esc(fmtDate(m.date)) + ' · ' + esc(m.room || "") + '</div>' +
+        '<div class="pp-h">Table sections</div><div class="pp-key">' + key + '</div>' + diag + '</div>' : '');
     document.body.appendChild(root);
     var src = canvas && canvas.querySelector("img.is-shown");
     var dst = root.querySelector(".pp-diag img.pkt-diagram-img");
     if (src && dst && src.naturalWidth) {
+      // Largest size that fits the page under the title and key. The canvas matches the image so pins stay put.
+      var ratio = src.naturalWidth / src.naturalHeight;
+      // A browser without named pages cannot turn one page, so it keeps portrait
+      var wide = ratio > 1 && !!(window.CSS && CSS.supports("page", "mapwide"));
+      if (wide) root.querySelector(".pp-map").classList.add("pp-wide");
+      var maxW = wide ? 10.1 : 7.6, maxH = wide ? 6.7 : 9.2;
+      dst.parentNode.style.width = Math.min(maxW, maxH * ratio).toFixed(2) + "in";
       try {
         var cv = document.createElement("canvas");
         cv.width = src.naturalWidth; cv.height = src.naturalHeight;
@@ -1414,10 +1541,15 @@ function fmtDate(iso) {
         cx.drawImage(src, 0, 0);
         // Dark diagram -> white paper: faint lines come out dark, the black ground goes white
         var px = cx.getImageData(0, 0, cv.width, cv.height), d = px.data;
-        for (var q = 0; q < d.length; q += 4) {
+        // Most diagrams are black ink on a clear ground: there the ink strength is the opacity
+        var clear = 0, q;
+        for (q = 3; q < d.length; q += 4) if (d[q] < 128) clear++;
+        var overlay = clear > d.length / 8;
+        for (q = 0; q < d.length; q += 4) {
           var l = 0.3 * d[q] + 0.59 * d[q + 1] + 0.11 * d[q + 2];
-          var v = 255 - Math.max(0, Math.min(255, (l - 16) * 4));
+          var v = overlay ? 255 - d[q + 3] : 255 - Math.max(0, Math.min(255, (l - 16) * 4));
           d[q] = d[q + 1] = d[q + 2] = v;
+          if (overlay) d[q + 3] = 255;
         }
         cx.putImageData(px, 0, 0);
         dst.src = cv.toDataURL("image/png");

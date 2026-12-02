@@ -1075,8 +1075,8 @@
     return raw;
   }
 
-  function migrateDutyList(list, taken) {
-    var seen = taken || {};
+  function migrateDutyList(list) {
+    var seen = {};
     var out = [];
     (list || []).forEach(function (d) {
       var next = migrateDutyText(d);
@@ -1090,19 +1090,131 @@
   }
 
   // Rewrite saved packet team duties: map old wording, drop retired items, keep extras like wine chill.
-  // A renamed duty stays with the first team that held any of its old names.
+  // Several teams can hold the same duty, so repeats are only dropped within one team's list.
   function migratePacketTeams(teams) {
-    var taken = { opening: {}, closing: {} };
     return (teams || []).map(function (t) {
       var next = {
         color: t.color,
         names: Array.isArray(t.names) ? t.names.slice() : ["", ""],
-        opening: migrateDutyList(t.opening, taken.opening),
-        closing: migrateDutyList(t.closing, taken.closing)
+        opening: migrateDutyList(t.opening),
+        closing: migrateDutyList(t.closing)
       };
+      var done = {};
+      DUTY_KINDS.forEach(function (kind) { done[kind] = migrateDutyList(stringList(t.done && t.done[kind])); });
+      next.done = pruneTeamDone({ opening: next.opening, closing: next.closing, done: done });
       if (t.id) next.id = t.id;
       return next;
     });
+  }
+
+  // ---- Packet duties per team. Teams are matched by color. None of these change their input. ----
+  var REMOVED_DUTY_CAP = 50;
+
+  function dutyKey(text) { return String(text || "").trim().toLowerCase(); }
+
+  function stringList(list) {
+    return Array.isArray(list) ? list.filter(function (x) { return typeof x === "string"; }) : [];
+  }
+
+  function listHasDuty(list, text) {
+    return (list || []).some(function (x) { return dutyKey(x) === dutyKey(text); });
+  }
+
+  function withoutDuty(list, text) {
+    return (list || []).filter(function (x) { return dutyKey(x) !== dutyKey(text); });
+  }
+
+  // Done marks that still match a duty in that team's list, in list order
+  function pruneTeamDone(team) {
+    var out = {};
+    DUTY_KINDS.forEach(function (kind) {
+      var marked = stringList(team && team.done && team.done[kind]);
+      var kept = [];
+      ((team && team[kind]) || []).forEach(function (d) {
+        if (listHasDuty(marked, d) && !listHasDuty(kept, d)) kept.push(d);
+      });
+      out[kind] = kept;
+    });
+    return out;
+  }
+
+  function teamHasDuty(team, kind, text) { return listHasDuty(team && team[kind], text); }
+
+  function teamDutyDone(team, kind, text) {
+    return teamHasDuty(team, kind, text) && listHasDuty(team.done && team.done[kind], text);
+  }
+
+  function editTeam(teams, color, edit) {
+    var out = JSON.parse(JSON.stringify(teams || []));
+    out.forEach(function (t) {
+      if (t.color !== color) return;
+      t.done = pruneTeamDone(t);
+      edit(t);
+    });
+    return out;
+  }
+
+  // Adds to this team only. Other teams keep it. No change if this team already holds it.
+  function addTeamDuty(teams, color, kind, text) {
+    return editTeam(teams, color, function (t) {
+      if (!teamHasDuty(t, kind, text)) t[kind] = (t[kind] || []).concat([text]);
+    });
+  }
+
+  function removeTeamDuty(teams, color, kind, text) {
+    return editTeam(teams, color, function (t) {
+      t[kind] = withoutDuty(t[kind], text);
+      t.done[kind] = withoutDuty(t.done[kind], text);
+    });
+  }
+
+  function toggleTeamDone(teams, color, kind, text) {
+    return editTeam(teams, color, function (t) {
+      if (!teamHasDuty(t, kind, text)) return;
+      if (listHasDuty(t.done[kind], text)) t.done[kind] = withoutDuty(t.done[kind], text);
+      else {
+        t.done[kind].push(text);
+        t.done = pruneTeamDone(t);
+      }
+    });
+  }
+
+  function sameRemoval(a, b) {
+    return a.kind === b.kind && a.team === b.team && dutyKey(a.text) === dutyKey(b.text);
+  }
+
+  // Saved "Removed" entries: valid ones only, current wording, newest 50 (newest last)
+  function normalizeRemovedDuties(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (e) {
+      if (!e || DUTY_KINDS.indexOf(e.kind) < 0 || typeof e.text !== "string" || typeof e.team !== "string" || !e.team) return;
+      var text = migrateDutyText(e.text);
+      if (!text) return;
+      var entry = { kind: e.kind, text: text, team: e.team, done: e.done === true };
+      out = out.filter(function (o) { return !sameRemoval(o, entry); });
+      out.push(entry);
+    });
+    return out.slice(-REMOVED_DUTY_CAP);
+  }
+
+  function recordRemovedDuty(removed, entry) {
+    return normalizeRemovedDuties((removed || []).concat([entry]));
+  }
+
+  // Put a removed duty back on the same team with the same done state, and drop the entry.
+  // The entry is also dropped if that team is gone or already holds the duty again.
+  function restoreRemovedDuty(teams, removed, entry) {
+    var list = normalizeRemovedDuties(removed);
+    var hit = list.filter(function (e) { return sameRemoval(e, entry); })[0];
+    var out = { teams: JSON.parse(JSON.stringify(teams || [])), removedDuties: list, restored: false };
+    if (!hit) return out;
+    out.removedDuties = list.filter(function (e) { return e !== hit; });
+    var team = out.teams.filter(function (t) { return t.color === hit.team; })[0];
+    if (!team || teamHasDuty(team, hit.kind, hit.text)) return out;
+    out.teams = addTeamDuty(out.teams, hit.team, hit.kind, hit.text);
+    if (hit.done) out.teams = toggleTeamDone(out.teams, hit.team, hit.kind, hit.text);
+    out.restored = true;
+    return out;
   }
 
   function extraOpeningFromTeams(teams) {
@@ -1591,7 +1703,8 @@
           color: t.color || def.color,
           names: names.slice(0, Math.max(2, names.length)),
           opening: Array.isArray(t.opening) ? t.opening.slice() : def.opening.slice(),
-          closing: Array.isArray(t.closing) ? t.closing.slice() : def.closing.slice()
+          closing: Array.isArray(t.closing) ? t.closing.slice() : def.closing.slice(),
+          done: t.done
         };
       });
       out.teams = migratePacketTeams(out.teams);
@@ -1635,6 +1748,7 @@
     if (Array.isArray(saved.sections)) out.sections = normalizeSections(saved.sections);
     if (Array.isArray(saved.skipDuties)) out.skipDuties = migrateDutyList(saved.skipDuties.map(String));
     if (saved.tablePins && typeof saved.tablePins === "object") out.tablePins = normalizeTablePins(saved.tablePins);
+    out.removedDuties = normalizeRemovedDuties(saved.removedDuties);
     return out;
   }
 
@@ -1761,6 +1875,15 @@
     migrateDutyText: migrateDutyText,
     migrateDutyList: migrateDutyList,
     migratePacketTeams: migratePacketTeams,
+    pruneTeamDone: pruneTeamDone,
+    teamHasDuty: teamHasDuty,
+    teamDutyDone: teamDutyDone,
+    addTeamDuty: addTeamDuty,
+    removeTeamDuty: removeTeamDuty,
+    toggleTeamDone: toggleTeamDone,
+    normalizeRemovedDuties: normalizeRemovedDuties,
+    recordRemovedDuty: recordRemovedDuty,
+    restoreRemovedDuty: restoreRemovedDuty,
     extraOpeningFromTeams: extraOpeningFromTeams,
     ensureFloorEdits: ensureFloorEdits,
     splitDuties: splitDuties,

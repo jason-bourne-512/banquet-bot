@@ -471,7 +471,7 @@ const migrated = PreShift.mergePacket(freshPacket, oldSavedPacket);
 const migOpen = migrated.teams.map(function (t) { return t.opening; });
 const migClose = migrated.teams.map(function (t) { return t.closing; });
 assert.deepEqual(migOpen[0], ["Coffee trays, cups, cream, sugar, lemons", "Brew coffee and tea", "Chill the white wine"]);
-assert.deepEqual(migOpen[1], ["Waters"], "combined coffee trays stay on the first team, retired dietary drops");
+assert.deepEqual(migOpen[1], ["Coffee trays, cups, cream, sugar, lemons", "Waters"], "a renamed duty held by two teams stays on both, retired dietary drops");
 assert.deepEqual(migClose[0], ["Sweep and mop", "Beverage station"]);
 assert.deepEqual(migClose[1], ["Trash"]);
 assert.ok(migrated.teams.every(function (t) { return t.opening.concat(t.closing).every(function (d) { return PreShift.RETIRED_DUTIES.indexOf(d) < 0; }); }), "no retired wording left on teams");
@@ -725,6 +725,71 @@ const staleAllergy = PreShift.mergePacket(sparse.packet, { specials: [{ table: "
 assert.ok(staleAllergy.specials.some(function (s) { return s.text === PreShift.ALLERGY_CAPTAIN_DROP; }), "saved packets still get the allergy drop rule");
 assert(!/[\u2014\u2013]/.test(PreShift.ALLERGY_CAPTAIN_DROP));
 assert.ok(!/Bourne/.test(PreShift.ALLERGY_CAPTAIN_DROP));
+
+// A duty can be on several teams. Repeats are dropped inside one team only.
+const shared = [
+  { color: "Yellow", names: ["", ""], opening: ["Waters", "waters", "Brew tea/coffee", "Table numbers and centerpieces"], closing: ["Trash"] },
+  { color: "Green", names: ["", ""], opening: ["Waters", "Brew coffee and tea"], closing: ["Trash", "Sweep/mop"] }
+];
+const sharedMigrated = PreShift.migratePacketTeams(shared);
+assert.deepEqual(sharedMigrated.map(function (t) { return t.opening; }), [["Waters", "Brew coffee and tea"], ["Waters", "Brew coffee and tea"]]);
+assert.deepEqual(sharedMigrated.map(function (t) { return t.closing; }), [["Trash"], ["Trash", "Sweep and mop"]]);
+const sharedMerged = PreShift.mergePacket(rich.packet, { teamCount: 2, teams: shared });
+assert.deepEqual(sharedMerged.teams.map(function (t) { return t.opening; }), sharedMigrated.map(function (t) { return t.opening; }));
+// Old saved data has no done marks and no removed list
+assert.ok(sharedMerged.teams.every(function (t) { return !t.done.opening.length && !t.done.closing.length; }), "old data loads as nothing done");
+assert.deepEqual(sharedMerged.removedDuties, []);
+
+// Done marks round-trip per team, follow renames, and drop when they match nothing
+const doneMerged = PreShift.mergePacket(rich.packet, { teamCount: 2, teams: [
+  { color: "Yellow", names: ["", ""], opening: ["Waters", "Brew tea/coffee"], closing: ["Trash"], done: { opening: ["Waters", "Brew tea/coffee", "Butters", 7, null], closing: "Trash" } },
+  { color: "Green", names: ["", ""], opening: ["Waters"], closing: ["Trash"], done: "bad" }
+] });
+assert.deepEqual(doneMerged.teams[0].done, { opening: ["Waters", "Brew coffee and tea"], closing: [] });
+assert.deepEqual(doneMerged.teams[1].done, { opening: [], closing: [] });
+assert.deepEqual(PreShift.mergePacket(rich.packet, JSON.parse(JSON.stringify({ teamCount: 2, teams: doneMerged.teams }))).teams, doneMerged.teams, "done survives a save and reload");
+
+// Add, remove and toggle touch one team and never change their input
+const base2 = PreShift.migratePacketTeams([{ color: "Yellow", opening: ["Waters"] }, { color: "Green" }]);
+const base2Text = JSON.stringify(base2);
+const both = PreShift.addTeamDuty(base2, "Green", "opening", "Waters");
+assert.deepEqual(both.map(function (t) { return t.opening; }), [["Waters"], ["Waters"]]);
+assert.deepEqual(PreShift.addTeamDuty(both, "Green", "opening", "Waters"), both, "add is idempotent per team");
+const toggled = PreShift.toggleTeamDone(both, "Yellow", "opening", "Waters");
+assert.equal(PreShift.teamDutyDone(toggled[0], "opening", "Waters"), true);
+assert.equal(PreShift.teamDutyDone(toggled[1], "opening", "Waters"), false);
+assert.deepEqual(PreShift.toggleTeamDone(toggled, "Yellow", "opening", "Waters"), both, "toggle twice returns to the original");
+assert.deepEqual(PreShift.toggleTeamDone(both, "Yellow", "opening", "Butters"), both, "cannot mark a duty the team does not hold");
+const oneGone = PreShift.removeTeamDuty(toggled, "Yellow", "opening", "Waters");
+assert.deepEqual(oneGone.map(function (t) { return t.opening; }), [[], ["Waters"]], "remove only affects one team");
+assert.deepEqual(oneGone[0].done.opening, []);
+assert.equal(JSON.stringify(base2), base2Text, "helpers do not change their input");
+assert.deepEqual(PreShift.pruneTeamDone({ opening: [], closing: [], done: { opening: ["Waters"] } }), { opening: [], closing: [] });
+
+// Removed duties: restore to the same team with the same done state
+const entry = { kind: "opening", text: "Waters", team: "Yellow", done: true };
+const removedLog = PreShift.recordRemovedDuty([], entry);
+assert.deepEqual(PreShift.recordRemovedDuty(removedLog, entry), removedLog, "recording the same removal twice keeps one");
+const back = PreShift.restoreRemovedDuty(oneGone, removedLog, entry);
+assert.equal(back.restored, true);
+assert.deepEqual(back.teams, toggled);
+assert.deepEqual(back.removedDuties, []);
+const again = PreShift.restoreRemovedDuty(back.teams, back.removedDuties, entry);
+assert.equal(again.restored, false);
+assert.deepEqual(again.teams, back.teams, "restore is idempotent");
+const notDone = PreShift.restoreRemovedDuty(oneGone, [Object.assign({}, entry, { done: false })], entry);
+assert.equal(PreShift.teamDutyDone(notDone.teams[0], "opening", "Waters"), false);
+const held = PreShift.restoreRemovedDuty(both, removedLog, entry);
+assert.deepEqual([held.restored, held.removedDuties, held.teams], [false, [], both], "team already holds it: just drop the entry");
+const noTeam = PreShift.restoreRemovedDuty(oneGone.slice(1), removedLog, entry);
+assert.deepEqual([noTeam.restored, noTeam.removedDuties, noTeam.teams], [false, [], oneGone.slice(1)], "missing team: drop the entry");
+let many = [];
+for (let n = 0; n < 60; n++) many = PreShift.recordRemovedDuty(many, { kind: "closing", text: "Duty " + n, team: "Green", done: false });
+assert.equal(many.length, 50);
+assert.deepEqual([many[0].text, many[49].text], ["Duty 10", "Duty 59"], "cap keeps the newest 50");
+const removedMerged = PreShift.mergePacket(rich.packet, { removedDuties: [entry, { kind: "x", text: "Waters", team: "Yellow" }, null, { kind: "opening", text: 4, team: "Yellow" }, { kind: "closing", text: "Sweep/mop", team: "Green", done: "yes" }] });
+assert.deepEqual(removedMerged.removedDuties, [entry, { kind: "closing", text: "Sweep and mop", team: "Green", done: false }]);
+assert.deepEqual(PreShift.mergePacket(rich.packet, { removedDuties: "bad" }).removedDuties, []);
 
 // Server packet folds: markup, defaults, saved choices, and a print sheet that ignores them
 const pageHtml = fs.readFileSync(pagePath, "utf8");
