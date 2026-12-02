@@ -270,50 +270,6 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 
 
 #pkt-print { display:none; }
-@media print {
-  @page { size: letter portrait; margin: 0; }
-  html.print-pkt.print-pkt, html.print-pkt.print-pkt body.print-pkt { color-scheme:light !important; --bg:#fff !important; background:#fff !important; background-color:#fff !important; background-image:none !important; overflow:visible !important; }
-  html.print-pkt.print-pkt body.print-pkt { padding:0 !important; margin:0 !important; color:#111 !important; }
-  body.print-pkt::before { display:none !important; }
-  body.print-pkt > *:not(#pkt-print) { display:none !important; }
-  body.print-pkt #pkt-print { display:block !important; font:9.5px/1.35 Inter, Arial, sans-serif; color:#111 !important; background:#fff; }
-  .pp-main { padding:0.4in; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
-  #pkt-print * { -webkit-print-color-adjust:exact; print-color-adjust:exact; color:inherit; }
-  body.print-pkt #pkt-print .pkt-diagram-img.pp-light { filter:none !important; }
-  .pp-miss { color:#b00 !important; font-weight:600; }
-  .pp-head { border-bottom:2px solid #111; padding-bottom:4px; margin-bottom:6px; }
-  .pp-line { font-size:12px; }
-  .pp-title { font:800 15px/1.1 Inter, Arial, sans-serif; letter-spacing:.3px; }
-  .pp-sub { font-size:11px; font-weight:600; }
-  .pp-meta { font-size:9.5px; color:#444 !important; }
-  .pp-h { font:700 8.5px/1 Inter, Arial, sans-serif; text-transform:uppercase; letter-spacing:.8px; color:#555; margin:7px 0 3px; }
-  #pkt-print table { width:100%; border-collapse:collapse; }
-  .pp-teams th { text-align:left; font-size:8px; text-transform:uppercase; letter-spacing:.6px; color:#555; border-bottom:1px solid #999; padding:2px 4px; }
-  .pp-teams td { border-bottom:1px solid #ddd; padding:3px 4px; vertical-align:top; }
-  .pp-teams td:first-child { width:22%; } .pp-teams td:nth-child(n+2) { width:39%; }
-  .pp-teams i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:0; }
-  .pp-names { color:#333; }
-  .pp-dim { color:#555; }
-  /* The diagram gets its own page. Margins are padding here, so the named pages stay at margin 0 */
-  @page map { size: letter portrait; margin: 0; }
-  @page mapwide { size: letter landscape; margin: 0; }
-  .pp-map { page:map; break-before:page; break-inside:avoid; padding:0.4in; }
-  .pp-map.pp-wide { page:mapwide; }
-  .pp-map .pp-h { margin-top:4px; }
-  .pp-key { display:flex; flex-wrap:wrap; gap:2px 14px; margin-bottom:6px; font-size:11px; }
-  .pp-key i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; }
-  .pp-diag .pkt-diag-canvas { width:100%; margin:0 auto; }
-  .pp-diag .pkt-diagram-img { display:block !important; width:100%; filter:invert(1) hue-rotate(180deg); border:1px solid #bbb; border-radius:0; background:#fff; }
-  .pp-diag object.pkt-diagram-img:not(.is-shown) { display:none !important; }
-  .pp-diag .pkt-sec-layer { display:block !important; }
-  .pp-diag .pkt-sec-x, .pp-diag .pkt-sec-draft { display:none !important; }
-  .pp-diag .pkt-sec-box.selected { outline:0; }
-  .pp-cols { display:grid; grid-template-columns: 1.6fr 1fr; gap:14px; }
-  .pp-steps td { padding:2px 4px; border-bottom:1px solid #eee; vertical-align:top; }
-  .pp-time { white-space:nowrap; width:62px; font-weight:600; }
-  .pp-sp { margin:0; padding-left:14px; }
-  .pp-sp li { margin:1px 0; }
-}
 /* Safety net: closed packet sections still show if the live packet is printed */
 @media print {
   .pkt-sheet .pkt-chip { background:#fff; color:#111; border-color:#999; }
@@ -332,6 +288,57 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 @media (min-width: 900px) {
   .header, .page-hero, .sec, .list, .status { max-width: 520px; margin-left: auto; margin-right: auto; }
 }
+</style>
+<!-- Printed packet. A separate sheet so fitPrintPage can switch it on to measure -->
+<style id="pp-print-css" media="print">
+  @page { size: letter portrait; margin: 0; }
+  html.print-pkt.print-pkt, html.print-pkt.print-pkt body.print-pkt { color-scheme:light !important; --bg:#fff !important; background:#fff !important; background-color:#fff !important; background-image:none !important; overflow:visible !important; }
+  html.print-pkt.print-pkt body.print-pkt { padding:0 !important; margin:0 !important; color:#111 !important; }
+  body.print-pkt::before { display:none !important; }
+  body.print-pkt > *:not(#pkt-print) { display:none !important; }
+  body.print-pkt #pkt-print, #pkt-print.pp-measure { display:block !important; font:9.5px/1.35 Inter, Arial, sans-serif; color:#111 !important; background:#fff; }
+  /* Off screen at paper width while buildPrintSheet measures page 1 */
+  #pkt-print.pp-measure { position:absolute; left:-20000px; top:0; width:8.5in; visibility:hidden; }
+  #pkt-print.pp-measure.pp-narrow { width:8in; }
+  .pp-main { padding:0.4in; font-size:calc(9.5px*var(--pp-s,1)); -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+  #pkt-print * { -webkit-print-color-adjust:exact; print-color-adjust:exact; color:inherit; }
+  body.print-pkt #pkt-print .pkt-diagram-img.pp-light { filter:none !important; }
+  .pp-miss { color:#b00 !important; font-weight:600; }
+  .pp-head { border-bottom:2px solid #111; padding-bottom:calc(4px*var(--pp-s,1)*var(--pp-g,1)); margin-bottom:calc(6px*var(--pp-s,1)*var(--pp-g,1)); }
+  .pp-line { font-size:12px; }
+  .pp-main .pp-line { font-size:calc(12px*var(--pp-s,1)); }
+  .pp-title { font:800 calc(15px*var(--pp-s,1))/1.1 Inter, Arial, sans-serif; letter-spacing:.3px; }
+  .pp-sub { font-size:calc(11px*var(--pp-s,1)); font-weight:600; }
+  .pp-meta { font-size:calc(9.5px*var(--pp-s,1)); color:#444 !important; }
+  .pp-h { font:700 8.5px/1 Inter, Arial, sans-serif; text-transform:uppercase; letter-spacing:.8px; color:#555; margin:7px 0 3px; }
+  .pp-main .pp-h { font-size:calc(8.5px*var(--pp-s,1)); margin:calc(7px*var(--pp-s,1)*var(--pp-g,1)) 0 calc(3px*var(--pp-s,1)*var(--pp-g,1)); }
+  #pkt-print table { width:100%; border-collapse:collapse; }
+  .pp-teams th { text-align:left; font-size:calc(8px*var(--pp-s,1)); text-transform:uppercase; letter-spacing:.6px; color:#555; border-bottom:1px solid #999; padding:calc(2px*var(--pp-s,1)*var(--pp-g,1)) calc(4px*var(--pp-s,1)); }
+  .pp-teams td { border-bottom:1px solid #ddd; padding:calc(3px*var(--pp-s,1)*var(--pp-g,1)) calc(4px*var(--pp-s,1)); vertical-align:top; }
+  .pp-teams td:first-child { width:22%; } .pp-teams td:nth-child(n+2) { width:39%; }
+  .pp-teams i { display:inline-block; width:calc(8px*var(--pp-s,1)); height:calc(8px*var(--pp-s,1)); border-radius:2px; margin-right:calc(4px*var(--pp-s,1)); vertical-align:0; }
+  .pp-names { color:#333; }
+  .pp-dim { color:#555; }
+  /* The diagram gets its own page. Margins are padding here, so the named pages stay at margin 0 */
+  @page map { size: letter portrait; margin: 0; }
+  @page mapwide { size: letter landscape; margin: 0; }
+  .pp-map { page:map; break-before:page; break-inside:avoid; padding:0.4in; }
+  .pp-map.pp-wide { page:mapwide; }
+  .pp-map .pp-h { margin-top:4px; }
+  .pp-key { display:flex; flex-wrap:wrap; gap:2px 14px; margin-bottom:6px; font-size:11px; }
+  .pp-key i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; }
+  .pp-diag .pkt-diag-canvas { width:100%; margin:0 auto; }
+  .pp-diag .pkt-diagram-img { display:block !important; width:100%; filter:invert(1) hue-rotate(180deg); border:1px solid #bbb; border-radius:0; background:#fff; }
+  .pp-diag object.pkt-diagram-img:not(.is-shown) { display:none !important; }
+  .pp-diag .pkt-sec-layer { display:block !important; }
+  .pp-diag .pkt-sec-x, .pp-diag .pkt-sec-draft { display:none !important; }
+  .pp-diag .pkt-sec-box.selected { outline:0; }
+  .pp-cols { display:grid; grid-template-columns: 1.6fr 1fr; gap:calc(14px*var(--pp-s,1)); }
+  .pp-cols > div { min-width:0; }
+  .pp-steps td { padding:calc(2px*var(--pp-s,1)*var(--pp-g,1)) calc(4px*var(--pp-s,1)); border-bottom:1px solid #eee; vertical-align:top; }
+  .pp-time { white-space:nowrap; width:calc(62px*var(--pp-s,1)); font-weight:600; }
+  .pp-sp { margin:0; padding-left:calc(14px*var(--pp-s,1)); }
+  .pp-sp li { margin:calc(1px*var(--pp-s,1)*var(--pp-g,1)) 0; }
 </style>
 <link rel="stylesheet" href="assets/bb-reference.css">
 <script src="scripts/contact-privacy.js?v=1127a"></script>
@@ -1596,6 +1603,46 @@ function fmtDate(iso) {
     return first ? ' · Contact ' + esc(first) : '';
   }
 
+  // Page 1 grows to fill the sheet: largest type that fits, then looser rows for what is left over
+  function fitPrintPage(root) {
+    var css = $("pp-print-css"), main = root.querySelector(".pp-main");
+    if (!css || !main) return;
+    // A browser without named pages also adds its own paper margins, so it gets a smaller box
+    var full = !!(window.CSS && CSS.supports("page", "mapwide"));
+    var maxH = (full ? 11 : 10) * 96 - 12;
+    // Print text can run a little wider than on screen and wrap a line, so it must also fit slightly larger
+    function fits(s, g) { return box(s * 1.04, g) && box(s, g); }
+    function box(s, g) {
+      main.style.setProperty("--pp-s", s);
+      main.style.setProperty("--pp-g", g);
+      if (main.getBoundingClientRect().height > maxH) return false;
+      var right = main.getBoundingClientRect().right - 0.4 * 96 + 1;
+      return [].every.call(main.querySelectorAll("table, .pp-cols > div"), function (el) {
+        return el.getBoundingClientRect().right <= right && el.scrollWidth <= el.clientWidth + 1;
+      });
+    }
+    function largest(lo, hi, test) {
+      if (test(hi)) return hi;
+      for (var n = 0; n < 12; n++) {
+        var mid = (lo + hi) / 2;
+        if (test(mid)) lo = mid; else hi = mid;
+      }
+      return Math.floor(lo * 1000) / 1000;
+    }
+    css.media = "all";
+    root.classList.add("pp-measure");
+    if (!full) root.classList.add("pp-narrow");
+    try {
+      // Floor is just under the old print size, cap is double
+      var s = largest(0.85, 2, function (v) { return fits(v, 1); });
+      var g = largest(1, 3, function (v) { return fits(s, v); });
+      box(s, g);
+    } finally {
+      css.media = "print";
+      root.classList.remove("pp-measure", "pp-narrow");
+    }
+  }
+
   var printTitle = "";
   // Print: one compact sheet built from the packet data (no inputs, no app chrome)
   function buildPrintSheet(i, meals) {
@@ -1641,6 +1688,7 @@ function fmtDate(iso) {
       (diag ? '<div class="pp-map"><div class="pp-line"><b>' + esc(m.group) + '</b> · ' + esc(fmtDate(m.date)) + ' · ' + esc(m.room || "") + '</div>' +
         '<div class="pp-h">Table sections</div><div class="pp-key">' + key + '</div>' + diag + '</div>' : '');
     document.body.appendChild(root);
+    fitPrintPage(root);
     var src = canvas && canvas.querySelector("img.is-shown");
     var dst = root.querySelector(".pp-diag img.pkt-diagram-img");
     if (src && dst && src.naturalWidth) {
