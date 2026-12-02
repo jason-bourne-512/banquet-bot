@@ -939,10 +939,32 @@
     return teams;
   }
 
+  // Teams start with no duties. Duties are dragged or assigned on the page.
   function defaultTeams(teamCount, extraOpening) {
     return splitDuties(teamCount, extraOpening).map(function (t) {
-      return { color: t.color, names: ["", ""], opening: t.opening.slice(), closing: t.closing.slice() };
+      return { color: t.color, names: ["", ""], opening: [], closing: [] };
     });
+  }
+
+  // One-time cleanup of saved packets: drops only the built-in duty text a team was pre-filled with.
+  // Returns a new store and never changes the input.
+  function clearBuiltinDuties(store) {
+    var builtin = {};
+    OPENING_DUTIES.concat(CLOSING_DUTIES, RETIRED_DUTIES, Object.keys(DUTY_RENAMES)).forEach(function (d) {
+      builtin[d.toLowerCase()] = 1;
+    });
+    function keep(d) { return !builtin[String(d).trim().toLowerCase()]; }
+    var out = JSON.parse(JSON.stringify(store || {}));
+    Object.keys(out).forEach(function (k) {
+      var entry = out[k];
+      if (!entry || !Array.isArray(entry.teams)) return;
+      entry.teams.forEach(function (t) {
+        if (!t) return;
+        if (Array.isArray(t.opening)) t.opening = t.opening.filter(keep);
+        if (Array.isArray(t.closing)) t.closing = t.closing.filter(keep);
+      });
+    });
+    return out;
   }
 
   // ---- Duty assigner: a standalone shift tool. Pure helpers; the page loads and saves the state. ----
@@ -1743,6 +1765,7 @@
     ensureFloorEdits: ensureFloorEdits,
     splitDuties: splitDuties,
     defaultTeams: defaultTeams,
+    clearBuiltinDuties: clearBuiltinDuties,
     headcount: headcount,
     defaultTeamCount: defaultTeamCount,
     parseSeatsPerTable: parseSeatsPerTable,

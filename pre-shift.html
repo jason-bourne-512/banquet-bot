@@ -196,6 +196,11 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 .dc-n { color:var(--text-3); letter-spacing:.3px; text-transform:none; margin-left:4px; }
 .dc-n b { color:var(--red); font-weight:600; }
 .dc-list { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:2px 14px; }
+.dc-row[draggable="true"] { cursor:grab; }
+.pkt-teams tr.dc-over td { background:rgba(79,142,240,0.14); outline:2px dashed #4f8ef0; outline-offset:-2px; }
+.pkt-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.pkt-chip { display:inline-flex; align-items:center; gap:4px; font-size:11px; padding:1px 4px 1px 8px; border:1px solid var(--divider); border-radius:10px; }
+.pkt-chip-x { background:none; border:0; color:var(--text-3); cursor:pointer; font-size:14px; line-height:1; padding:0 3px; }
 .dc-row { display:flex; align-items:center; gap:6px; font-size:12px; padding:2px 0; border-bottom:1px solid var(--divider); }
 .dc-text { flex:1; min-width:0; }
 .dc-row.miss .dc-text { color:var(--red); font-weight:600; }
@@ -341,7 +346,7 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 <script src="scripts/contact-privacy.js?v=1127a"></script>
 <script src="scripts/water-towers.js?v=1124d"></script>
 <script src="theme.js?v=1124c"></script>
-<script src="scripts/pre-shift-lib.js?v=1201b"></script>
+<script src="scripts/pre-shift-lib.js?v=1202a"></script>
 </head>
 <body class="bb-ref">
 <div class="page-wrap">
@@ -602,8 +607,33 @@ function fmtDate(iso) {
   function loadPacketStore() { try { return JSON.parse(localStorage.getItem(PACKET_STORE) || "{}") || {}; } catch (e) { return {}; } }
   function savePacketStore(all) { try { localStorage.setItem(PACKET_STORE, JSON.stringify(all)); } catch (e) {} }
 
+  // One time per device: drop the built-in duties that older versions pre-filled into saved packets.
+  // The raw store is backed up first. Any failure leaves the data alone and tries again next load.
+  (function clearPrefilledDuties() {
+    var FLAG = "bb-preshift-duties-cleared-1202", BACKUP = "bb-preshift-packet-backup-1202";
+    try {
+      if (localStorage.getItem(FLAG)) return;
+      var raw = localStorage.getItem(PACKET_STORE);
+      if (!raw) return;
+      var store = JSON.parse(raw);
+      if (!store || typeof store !== "object" || Array.isArray(store)) return;
+      var cleaned = JSON.stringify(PreShift.clearBuiltinDuties(store));
+      if (localStorage.getItem(BACKUP) === null) localStorage.setItem(BACKUP, raw);
+      // Flag first: if it cannot be saved we stop, so a later load never wipes duties assigned after this one
+      localStorage.setItem(FLAG, "1");
+      try { localStorage.setItem(PACKET_STORE, cleaned); } catch (e2) { localStorage.removeItem(FLAG); }
+    } catch (e) {}
+  })();
+
   var SWATCH = {Yellow:"#e4c33a",Green:"#3fa86a",Blue:"#4f8ef0",Red:"#e05555",Orange:"#e2b089",Purple:"#a06ee8",Pink:"#e87aa4",Teal:"#2aa8a1",Brown:"#a5744b",Gray:"#8a9099",Gold:"#c9a227",White:"#d6d6d6"};
   function teamClass(color) { return String(color || "").toLowerCase().replace(/\s+/g, ""); }
+
+  // One chip per duty under a team's box; the x unassigns it
+  function dutyChips(t, kind, ti) {
+    return '<div class="pkt-chips" data-chips="' + kind + '" data-t="' + ti + '">' + (t[kind] || []).map(function (d) {
+      return '<span class="pkt-chip"><span>' + esc(d) + '</span><button type="button" class="pkt-chip-x" data-chip-x="' + esc(d) + '" data-duty-kind="' + kind + '" aria-label="Unassign duty">×</button></span>';
+    }).join("") + '</div>';
+  }
 
   function renderPacket(m, i) {
     var base = m.packet;
@@ -626,8 +656,8 @@ function fmtDate(iso) {
           ((p.teams || []).length > 1 ? '<button type="button" class="pkt-team-x" data-act="del-team" data-pkt="' + i + '" data-t="' + ti + '" aria-label="Delete team">×</button>' : '') +
           '</div>' + names +
         '<div class="pkt-load' + (load.over ? ' over' : '') + '" data-k="load" data-t="' + ti + '">' + esc(loadText) + '</div></td>' +
-        '<td><label>Opening</label><textarea class="pkt-area" data-pkt="' + i + '" data-k="opening" data-t="' + ti + '">' + esc((t.opening || []).join("\n")) + '</textarea></td>' +
-        '<td><label>Closing</label><textarea class="pkt-area" data-pkt="' + i + '" data-k="closing" data-t="' + ti + '">' + esc((t.closing || []).join("\n")) + '</textarea></td>' +
+        '<td><label>Opening</label><textarea class="pkt-area" data-pkt="' + i + '" data-k="opening" data-t="' + ti + '">' + esc((t.opening || []).join("\n")) + '</textarea>' + dutyChips(t, "opening", ti) + '</td>' +
+        '<td><label>Closing</label><textarea class="pkt-area" data-pkt="' + i + '" data-k="closing" data-t="' + ti + '">' + esc((t.closing || []).join("\n")) + '</textarea>' + dutyChips(t, "closing", ti) + '</td>' +
         '</tr>';
     }).join("");
     var steps = (p.steps || []).map(function (s, si) {
@@ -907,6 +937,11 @@ function fmtDate(iso) {
         persistPacket(i, meals);
         var k = el.getAttribute("data-k");
         if (k === "opening" || k === "closing") {
+          var chipBox = document.querySelector('#pkt-' + i + ' [data-chips="' + k + '"][data-t="' + el.getAttribute("data-t") + '"]');
+          if (chipBox) {
+            chipBox.outerHTML = dutyChips(meals[i].packetLive.teams[+el.getAttribute("data-t")], k, el.getAttribute("data-t"));
+            bindChipX(i, meals);
+          }
           var dc = document.querySelector('#pkt-' + i + ' .duty-chart'), wasOpen = dc && dc.open;
           if (dc) { dc.outerHTML = dutyChart(meals[i].packetLive, i); bindDutyChart(i, meals); }
           dc = document.querySelector('#pkt-' + i + ' .duty-chart'); if (dc && wasOpen) dc.open = true;
@@ -987,8 +1022,11 @@ function fmtDate(iso) {
           var p2 = meals[i].packetLive;
           if ((p2.teams || []).length <= 1) return;
           var names2 = (p2.teams || []).map(function (t) { return t.names; });
-          var next2 = PreShift.defaultTeams(p2.teams.length - 1, PreShift.extraOpeningFromTeams(p2.teams));
-          next2.forEach(function (t, ti) { if (names2[ti]) t.names = names2[ti]; });
+          var next2 = PreShift.defaultTeams(p2.teams.length - 1);
+          next2.forEach(function (t, ti) {
+            if (names2[ti]) t.names = names2[ti];
+            t.opening = (p2.teams[ti].opening || []).slice(); t.closing = (p2.teams[ti].closing || []).slice();
+          });
           p2.teams = next2;
           var all2 = loadPacketStore();
           all2[p2.key] = all2[p2.key] || {};
@@ -1012,10 +1050,14 @@ function fmtDate(iso) {
     paintSections(i, meals);
   }
 
-  // Teams keep their own colors and names; duties re-split for the new team count
+  // Teams keep their own colors, names and duties. A removed team's duties become unassigned.
   function rebuildTeams(i, meals, p, spec) {
-    var next = PreShift.defaultTeams(spec.length, PreShift.extraOpeningFromTeams(p.teams));
-    next.forEach(function (t, ti) { t.color = spec[ti].color; if (spec[ti].names) t.names = spec[ti].names; });
+    var next = PreShift.defaultTeams(spec.length);
+    next.forEach(function (t, ti) {
+      t.color = spec[ti].color; if (spec[ti].names) t.names = spec[ti].names;
+      var old = (p.teams || []).filter(function (o) { return o.color === t.color; })[0];
+      if (old) { t.opening = (old.opening || []).slice(); t.closing = (old.closing || []).slice(); }
+    });
     p.teams = next;
     meals[i].packetLive = p;
     var all = loadPacketStore();
@@ -1238,7 +1280,7 @@ function fmtDate(iso) {
           (g.kind === "opening" ? "Opening" : "Closing") + ' <span class="dc-n">' + g.rows.length + (gMiss ? ' · <b>' + gMiss + ' not assigned</b>' : '') + '</span></summary><ul class="dc-list">' +
           g.rows.map(function (r) {
             var state = r.team ? "" : (r.skip ? " skip" : " miss");
-            return '<li class="dc-row' + state + '"><i class="pkt-swatch" style="background:' + (SWATCH[r.team] || "transparent") + '"></i>' +
+            return '<li class="dc-row' + state + '" draggable="true" data-duty-kind="' + g.kind + '" data-duty="' + esc(r.text) + '"><i class="pkt-swatch" style="background:' + (SWATCH[r.team] || "transparent") + '"></i>' +
               '<span class="dc-text">' + esc(r.text) + '</span>' +
               '<select class="dc-sel" data-duty-kind="' + g.kind + '" data-duty="' + esc(r.text) + '" aria-label="Team">' +
                 '<option value="">' + (r.skip ? "Not needed" : "Not assigned") + '</option>' +
@@ -1273,12 +1315,59 @@ function fmtDate(iso) {
     var dc = document.querySelector('#pkt-' + i + ' .duty-chart');
     if (dc && wasOpen) dc.open = true;
   }
+  function bindChipX(i, meals) {
+    var root = document.getElementById("pkt-" + i);
+    if (!root) return;
+    root.querySelectorAll(".pkt-chip-x").forEach(function (b) {
+      if (b.__chipX) return;
+      b.__chipX = true;
+      b.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        setDutyTeam(i, meals, b.getAttribute("data-duty-kind"), b.getAttribute("data-chip-x"), "");
+      });
+    });
+  }
   function bindDutyChart(i, meals) {
     var root = document.getElementById("pkt-" + i);
     if (!root) return;
     root.querySelectorAll(".dc-group").forEach(function (dg) {
       dg.addEventListener("toggle", function () { dcOpen[i + dg.getAttribute("data-dc-kind")] = dg.open; });
     });
+    // Drag a duty from the chart onto a team row. The select stays as the touch fallback.
+    var DRAG_TYPE = "application/x-bb-duty";
+    root.querySelectorAll(".dc-row[draggable]").forEach(function (row) {
+      row.addEventListener("dragstart", function (ev) {
+        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ kind: row.getAttribute("data-duty-kind"), text: row.getAttribute("data-duty") }));
+      });
+    });
+    root.querySelectorAll(".pkt-teams tbody tr").forEach(function (tr, ti) {
+      if (tr.__dutyDrop) return; // bindDutyChart runs again after a textarea edit
+      tr.__dutyDrop = true;
+      function isDuty(ev) { return ev.dataTransfer && [].slice.call(ev.dataTransfer.types || []).indexOf(DRAG_TYPE) >= 0; }
+      tr.addEventListener("dragover", function (ev) {
+        if (!isDuty(ev)) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = "move";
+        tr.classList.add("dc-over");
+      });
+      tr.addEventListener("dragleave", function (ev) {
+        if (!tr.contains(ev.relatedTarget)) tr.classList.remove("dc-over");
+      });
+      tr.addEventListener("drop", function (ev) {
+        if (!isDuty(ev)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        tr.classList.remove("dc-over");
+        var d = null;
+        try { d = JSON.parse(ev.dataTransfer.getData(DRAG_TYPE)); } catch (e) {}
+        var team = meals[i].packetLive && meals[i].packetLive.teams[ti];
+        if (!d || !d.text || (d.kind !== "opening" && d.kind !== "closing") || !team) return;
+        setDutyTeam(i, meals, d.kind, d.text, team.color);
+      });
+    });
+    bindChipX(i, meals);
     root.querySelectorAll(".dc-sel").forEach(function (sel) {
       sel.addEventListener("change", function (ev) {
         ev.stopPropagation();

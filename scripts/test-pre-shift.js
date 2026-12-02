@@ -206,8 +206,7 @@ if (fs.existsSync(rundownPath)) {
   assert.ok(em.script.some(function (l) { return l.text.indexOf(PreShift.ALLERGY_CAPTAIN_DROP) >= 0; }));
   assert.ok(ts.script.some(function (l) { return l.text.indexOf(PreShift.ALLERGY_CAPTAIN_DROP) >= 0; }));
   assert.ok((em.packet.specials || []).some(function (s) { return s.text === PreShift.ALLERGY_CAPTAIN_DROP; }));
-  const emOpen = em.packet.teams.reduce(function (a, tm) { return a.concat(tm.opening || []); }, []);
-  assert.ok(emOpen.indexOf("Chill the white wine") >= 0, "live Emerson opening duties include chill the white wine");
+  assert.ok(em.packet.teams.every(function (tm) { return !tm.opening.length && !tm.closing.length; }), "live Emerson teams start with no duties");
   assert.ok(ts.script.some(function (l) { return /\[ask\].*wine needs to be chilled/i.test(l.text); }));
   const emCue = em.questions.find(function (q) { return /strictly on the timeline/i.test(q.q); });
   const tsCue = ts.questions.find(function (q) { return /strictly on the timeline/i.test(q.q); });
@@ -479,7 +478,10 @@ assert.ok(migrated.teams.every(function (t) { return t.opening.concat(t.closing)
 assert.ok(migrated.teams.some(function (t) { return t.opening.indexOf("Chill the white wine") >= 0; }));
 assert.deepEqual(migrated.skipDuties, ["Salt and pepper filled and set"], "retired skip drops, current skip stays");
 const rebuilt = PreShift.defaultTeams(3, PreShift.extraOpeningFromTeams(migrated.teams));
-assert.ok(rebuilt.some(function (t) { return t.opening.indexOf("Chill the white wine") >= 0; }), "team-count rebuild keeps extra opening duties");
+assert.equal(rebuilt.length, 3);
+assert.ok(rebuilt.every(function (t) { return !t.opening.length && !t.closing.length; }), "defaultTeams starts with no duties");
+assert.deepEqual(rebuilt.map(function (t) { return t.names; }), [["", ""], ["", ""], ["", ""]]);
+assert.deepEqual(rebuilt.map(function (t) { return t.color; }), ["Yellow", "Green", "Blue"]);
 
 meals.forEach(function (m) {
   const p = m.packet;
@@ -499,7 +501,6 @@ meals.forEach(function (m) {
   assert.ok((m.packet.specials || []).some(function (s) { return s.text === PreShift.ALLERGY_CAPTAIN_DROP; }), m.group + " packet should include the allergy drop rule");
   const openings = (m.packet.teams || []).reduce(function (arr, tm) { return arr.concat(tm.opening || []); }, []);
   if (/Emerson/i.test(m.group)) {
-    assert.ok(openings.indexOf("Chill the white wine") >= 0, "Emerson opening duties include chilling the white wine");
     assert.ok(m.script.some(function (l) { return /White wine needs to be chilled/i.test(l.text) && /side work/i.test(l.text) && !/\[ask\].*chill/i.test(l.text); }));
   }
   if (/TSAE/i.test(m.group)) {
@@ -530,8 +531,8 @@ assert.equal(sparse.packet.seatsPerTable, 8, "TSAE seats from event order rounds
 assert.ok(sparse.packet.teams.every(function (t) { return t.names.length === 2; }));
 const open7 = sparse.packet.teams.reduce(function (n, t) { return n + t.opening.length; }, 0);
 const close7 = sparse.packet.teams.reduce(function (n, t) { return n + t.closing.length; }, 0);
-assert.equal(open7, PreShift.OPENING_DUTIES.length);
-assert.equal(close7, PreShift.CLOSING_DUTIES.length);
+assert.equal(open7, 0, "no opening duties pre-filled");
+assert.equal(close7, 0, "no closing duties pre-filled");
 
 assert.equal(PreShift.defaultTeamCount({ gtd: "73" }), 2);
 assert.equal(PreShift.defaultTeamCount({ gtd: null, set: "73" }), 2);
@@ -685,7 +686,40 @@ const wineAsk = PreShift.buildPreShift({
   counts: { gtd: "40" }
 });
 assert.ok(wineAsk.script.some(function (l) { return /\[ask\].*wine needs to be chilled/i.test(l.text); }));
-assert.ok(wineAsk.packet.teams.some(function (tm) { return (tm.opening || []).indexOf("Chill the wine [ask]") >= 0; }));
+assert.ok(wineAsk.packet.teams.every(function (tm) { return !tm.opening.length; }), "wine duty is no longer auto-filled");
+
+// Saved packets: built-in duties clear, everything else stays
+const dutyStore = {
+  a: { teamCount: 2, tableCount: 9, location: "Primrose B", skipDuties: ["Trash"], assignments: { "1": "Yellow" }, sections: [], steps: [{ time: "5", label: "X", items: [], owners: [] }], specials: [],
+    teams: [
+      { color: "Yellow", names: ["Alex", ""], opening: ["Waters", "brew tea/coffee", "Coffee trays (4)", "Polish the brass"], closing: ["TRASH", "Wipe the bar", "Sweep/mop"] },
+      { color: "Green", names: ["", "Sam"], opening: [], closing: ["Plates to dish"] }
+    ] },
+  b: { location: "no teams here" }
+};
+const dutyBefore = JSON.stringify(dutyStore);
+const dutyAfter = PreShift.clearBuiltinDuties(dutyStore);
+assert.equal(JSON.stringify(dutyStore), dutyBefore, "clearBuiltinDuties does not mutate its input");
+assert.deepEqual(dutyAfter.a.teams[0].opening, ["Polish the brass"]);
+assert.deepEqual(dutyAfter.a.teams[0].closing, ["Wipe the bar"]);
+assert.deepEqual(dutyAfter.a.teams[1].closing, []);
+assert.deepEqual(dutyAfter.a.teams.map(function (t) { return [t.color, t.names]; }), [["Yellow", ["Alex", ""]], ["Green", ["", "Sam"]]]);
+assert.equal(dutyAfter.a.teamCount, 2);
+assert.equal(dutyAfter.a.tableCount, 9);
+assert.equal(dutyAfter.a.location, "Primrose B");
+assert.deepEqual(dutyAfter.a.skipDuties, ["Trash"]);
+assert.deepEqual(dutyAfter.a.assignments, { "1": "Yellow" });
+assert.deepEqual(dutyAfter.a.steps, dutyStore.a.steps);
+assert.deepEqual(dutyAfter.b, { location: "no teams here" });
+
+// Saved teams with empty duty lists stay empty after the merge
+const emptyDutyMerge = PreShift.mergePacket(rich.packet, { teamCount: 2, teams: [
+  { color: "Yellow", names: ["", ""], opening: [], closing: [] },
+  { color: "Green", names: ["", ""], opening: ["Waters"], closing: [] }
+] });
+assert.deepEqual(emptyDutyMerge.teams[0].opening, []);
+assert.deepEqual(emptyDutyMerge.teams[1].opening, ["Waters"]);
+assert.deepEqual(emptyDutyMerge.teams[1].closing, []);
 
 const staleAllergy = PreShift.mergePacket(sparse.packet, { specials: [{ table: "3", text: "Nut allergy" }] });
 assert.ok(staleAllergy.specials.some(function (s) { return s.text === PreShift.ALLERGY_CAPTAIN_DROP; }), "saved packets still get the allergy drop rule");
