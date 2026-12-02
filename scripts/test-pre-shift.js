@@ -780,7 +780,8 @@ assert.deepEqual(again.teams, back.teams, "restore is idempotent");
 const notDone = PreShift.restoreRemovedDuty(oneGone, [Object.assign({}, entry, { done: false })], entry);
 assert.equal(PreShift.teamDutyDone(notDone.teams[0], "opening", "Waters"), false);
 const held = PreShift.restoreRemovedDuty(both, removedLog, entry);
-assert.deepEqual([held.restored, held.removedDuties, held.teams], [false, [], both], "team already holds it: just drop the entry");
+assert.deepEqual([held.restored, held.removedDuties], [false, []], "team already holds it: just drop the entry");
+assert.deepEqual(held.teams.map(function (t) { return t.opening; }), both.map(function (t) { return t.opening; }), "assignments are not changed");
 const noTeam = PreShift.restoreRemovedDuty(oneGone.slice(1), removedLog, entry);
 assert.deepEqual([noTeam.restored, noTeam.removedDuties, noTeam.teams], [false, [], oneGone.slice(1)], "missing team: drop the entry");
 let many = [];
@@ -790,6 +791,54 @@ assert.deepEqual([many[0].text, many[49].text], ["Duty 10", "Duty 59"], "cap kee
 const removedMerged = PreShift.mergePacket(rich.packet, { removedDuties: [entry, { kind: "x", text: "Waters", team: "Yellow" }, null, { kind: "opening", text: 4, team: "Yellow" }, { kind: "closing", text: "Sweep/mop", team: "Green", done: "yes" }] });
 assert.deepEqual(removedMerged.removedDuties, [entry, { kind: "closing", text: "Sweep and mop", team: "Green", done: false }]);
 assert.deepEqual(PreShift.mergePacket(rich.packet, { removedDuties: "bad" }).removedDuties, []);
+
+// Chart-level removals: remember every holder, restore to the chart and the teams
+const builtin = { opening: PreShift.OPENING_DUTIES, closing: PreShift.CLOSING_DUTIES };
+const fullMaster = { opening: PreShift.OPENING_DUTIES.slice(), closing: PreShift.CLOSING_DUTIES.slice(), removed: [] };
+const noWaters = {
+  opening: fullMaster.opening.filter(function (d) { return d !== "Waters"; }),
+  closing: fullMaster.closing.slice(),
+  removed: ["waters", "My custom"]
+};
+const chartEntry = PreShift.chartRemovalEntry(toggled, "opening", "Waters");
+assert.deepEqual(chartEntry, { kind: "opening", text: "Waters", chart: true, assignments: [{ team: "Yellow", done: true }, { team: "Green", done: false }] });
+const chartLog = PreShift.recordRemovedDuty([entry], chartEntry);
+assert.deepEqual(chartLog, [entry, chartEntry], "chart and team entries for one duty stay separate");
+assert.deepEqual(PreShift.recordRemovedDuty(chartLog, chartEntry), chartLog);
+assert.deepEqual(PreShift.mergePacket(rich.packet, { removedDuties: chartLog }).removedDuties, chartLog, "chart entries survive a reload");
+assert.deepEqual(PreShift.normalizeRemovedDuties([{ kind: "opening", text: "Waters", chart: true, assignments: [null, { team: "" }, { team: "Green", done: "yes" }, { team: "Green", done: true }] }])[0].assignments, [{ team: "Green", done: false }]);
+const stripped = PreShift.removeTeamDuty(oneGone, "Green", "opening", "Waters");
+const chartBack = PreShift.restoreChartDuty(stripped, [chartEntry], chartEntry, noWaters);
+assert.deepEqual([chartBack.restored, chartBack.assigned, chartBack.removedDuties], [true, true, []]);
+assert.deepEqual(chartBack.teams, toggled);
+assert.ok(chartBack.master.opening.indexOf("Waters") >= 0);
+assert.deepEqual(chartBack.master.removed, ["My custom"]);
+assert.ok(noWaters.opening.indexOf("Waters") < 0, "master input unchanged");
+const teamsGone = PreShift.restoreChartDuty([], [chartEntry], chartEntry, noWaters);
+assert.deepEqual([teamsGone.restored, teamsGone.assigned, teamsGone.teams], [true, false, []], "teams gone: still back on the chart");
+assert.ok(teamsGone.master.opening.indexOf("Waters") >= 0);
+assert.deepEqual(PreShift.restoreRemovedDuty(stripped, [chartEntry], chartEntry).removedDuties, [chartEntry], "team restore leaves chart entries alone");
+assert.deepEqual(PreShift.pruneRemovedTeams(chartLog, ["Green"]), [Object.assign({}, chartEntry, { assignments: [{ team: "Green", done: false }] })]);
+assert.equal(chartEntry.assignments.length, 2);
+
+// Restore all: built-in repair, entries oldest first, count of what comes back
+const repaired = PreShift.repairBuiltinDuties({ opening: ["WATERS", "My custom"], closing: [], removed: ["butters", "Trash", "Other custom"] }, builtin);
+assert.equal(repaired.master.opening.length, PreShift.OPENING_DUTIES.length + 1);
+assert.equal(repaired.master.closing.length, PreShift.CLOSING_DUTIES.length);
+assert.deepEqual(repaired.master.removed, ["Other custom"]);
+assert.equal(repaired.added.length, PreShift.OPENING_DUTIES.length - 1 + PreShift.CLOSING_DUTIES.length);
+assert.deepEqual(PreShift.repairBuiltinDuties(fullMaster, builtin), { master: fullMaster, added: [] });
+const onlyBuiltin = PreShift.restoreAllDuties(oneGone, [], noWaters, builtin);
+assert.deepEqual([onlyBuiltin.count, onlyBuiltin.teams, onlyBuiltin.assigned], [1, oneGone, []], "missing built-in comes back, teams untouched");
+const custom = { kind: "closing", text: "Candles out", chart: true, assignments: [{ team: "Green", done: true }] };
+const everything = PreShift.restoreAllDuties(stripped, [chartEntry, custom], noWaters, builtin);
+assert.equal(everything.count, 2, "a chart entry and its missing built-in count once");
+assert.deepEqual(everything.removedDuties, []);
+assert.ok(everything.master.closing.indexOf("Candles out") >= 0);
+assert.equal(PreShift.teamDutyDone(everything.teams[1], "closing", "Candles out"), true);
+assert.equal(PreShift.teamDutyDone(everything.teams[0], "opening", "Waters"), true);
+assert.equal(PreShift.restoreAllDuties(toggled, [], fullMaster, builtin).count, 0);
+assert.equal(PreShift.restoreAllDuties(toggled, [Object.assign({}, entry, { team: "Teal" })], fullMaster, builtin).count, 0, "gone team entry brings nothing back");
 
 // Server packet folds: markup, defaults, saved choices, and a print sheet that ignores them
 const pageHtml = fs.readFileSync(pagePath, "utf8");
@@ -824,3 +873,16 @@ assert.match(printSrc, /pp-diag/);
 assert.ok(!/fold/i.test(printSrc), "print sheet ignores fold state");
 
 console.log("PASS: analysis, spoken scripts, later slots, questions for the manager, no prices or dashes. Meals:", meals.map(function (m) { return m.group; }).join(" | "));
+
+// A restore never loses a done mark when the team already holds the duty again (overlapping removals)
+{
+  const base = [{ color: "Yellow", names: ["", ""], opening: ["Waters"], closing: [], done: { opening: [], closing: [] } }];
+  const entry = { kind: "opening", text: "Waters", chart: true, assignments: [{ team: "Yellow", done: true }] };
+  const r = PreShift.restoreChartDuty(base, [entry], entry, { opening: [], closing: [], removed: [] });
+  assert.deepEqual(r.teams[0].done.opening, ["Waters"], "done mark kept when the duty is already on the team");
+  assert.deepEqual(r.teams[0].opening, ["Waters"]);
+  const chip = { kind: "opening", text: "Waters", team: "Yellow", done: true };
+  const r2 = PreShift.restoreRemovedDuty(base, [chip], chip);
+  assert.deepEqual(r2.teams[0].done.opening, ["Waters"]);
+  assert.deepEqual(r2.removedDuties, []);
+}

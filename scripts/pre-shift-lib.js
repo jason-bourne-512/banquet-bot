@@ -1179,18 +1179,42 @@
     });
   }
 
+  // A restore never un-does a done mark: if the team already holds the duty again, a saved done state is kept
+  function keepDone(teams, color, kind, text, wasDone) {
+    if (!wasDone) return teams;
+    var team = teams.filter(function (t) { return t.color === color; })[0];
+    if (!team || !teamHasDuty(team, kind, text) || listHasDuty(team.done[kind], text)) return teams;
+    return toggleTeamDone(teams, color, kind, text);
+  }
+
+  // Two kinds of entry: one duty taken off one team, or (chart: true) a duty taken off the whole chart
   function sameRemoval(a, b) {
-    return a.kind === b.kind && a.team === b.team && dutyKey(a.text) === dutyKey(b.text);
+    if (!a.chart !== !b.chart) return false;
+    return a.kind === b.kind && (a.chart || a.team === b.team) && dutyKey(a.text) === dutyKey(b.text);
+  }
+
+  function chartAssignments(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (a) {
+      if (!a || typeof a.team !== "string" || !a.team) return;
+      if (out.some(function (o) { return o.team === a.team; })) return;
+      out.push({ team: a.team, done: a.done === true });
+    });
+    return out;
   }
 
   // Saved "Removed" entries: valid ones only, current wording, newest 50 (newest last)
   function normalizeRemovedDuties(list) {
     var out = [];
     (Array.isArray(list) ? list : []).forEach(function (e) {
-      if (!e || DUTY_KINDS.indexOf(e.kind) < 0 || typeof e.text !== "string" || typeof e.team !== "string" || !e.team) return;
+      if (!e || DUTY_KINDS.indexOf(e.kind) < 0 || typeof e.text !== "string") return;
+      var chart = e.chart === true;
+      if (!chart && (typeof e.team !== "string" || !e.team)) return;
       var text = migrateDutyText(e.text);
       if (!text) return;
-      var entry = { kind: e.kind, text: text, team: e.team, done: e.done === true };
+      var entry = chart
+        ? { kind: e.kind, text: text, chart: true, assignments: chartAssignments(e.assignments) }
+        : { kind: e.kind, text: text, team: e.team, done: e.done === true };
       out = out.filter(function (o) { return !sameRemoval(o, entry); });
       out.push(entry);
     });
@@ -1207,13 +1231,106 @@
     var list = normalizeRemovedDuties(removed);
     var hit = list.filter(function (e) { return sameRemoval(e, entry); })[0];
     var out = { teams: JSON.parse(JSON.stringify(teams || [])), removedDuties: list, restored: false };
-    if (!hit) return out;
+    if (!hit || hit.chart) return out;
     out.removedDuties = list.filter(function (e) { return e !== hit; });
     var team = out.teams.filter(function (t) { return t.color === hit.team; })[0];
-    if (!team || teamHasDuty(team, hit.kind, hit.text)) return out;
+    if (!team) return out;
+    if (teamHasDuty(team, hit.kind, hit.text)) { out.teams = keepDone(out.teams, hit.team, hit.kind, hit.text, hit.done); return out; }
     out.teams = addTeamDuty(out.teams, hit.team, hit.kind, hit.text);
     if (hit.done) out.teams = toggleTeamDone(out.teams, hit.team, hit.kind, hit.text);
     out.restored = true;
+    return out;
+  }
+
+  // Entry for a chart-level delete: every team holding the duty, with its done state
+  function chartRemovalEntry(teams, kind, text) {
+    return {
+      kind: kind,
+      text: text,
+      chart: true,
+      assignments: (teams || []).filter(function (t) { return teamHasDuty(t, kind, text); })
+        .map(function (t) { return { team: t.color, done: teamDutyDone(t, kind, text) }; })
+    };
+  }
+
+  // Drop what belonged to teams that are gone. Chart-level entries stay, minus those teams.
+  function pruneRemovedTeams(removed, colors) {
+    function here(c) { return colors.indexOf(c) >= 0; }
+    return normalizeRemovedDuties(removed).filter(function (e) {
+      if (!e.chart) return here(e.team);
+      e.assignments = e.assignments.filter(function (a) { return here(a.team); });
+      return true;
+    });
+  }
+
+  function copyMaster(master) {
+    return {
+      opening: stringList(master && master.opening),
+      closing: stringList(master && master.closing),
+      removed: stringList(master && master.removed)
+    };
+  }
+
+  function addMasterDuty(master, kind, text) {
+    master.removed = withoutDuty(master.removed, text);
+    if (!listHasDuty(master[kind], text)) master[kind].push(text);
+  }
+
+  // Put a chart-level removal back: on the master list, then on each captured team that still
+  // exists and does not already hold it.
+  function restoreChartDuty(teams, removed, entry, master) {
+    var list = normalizeRemovedDuties(removed);
+    var hit = list.filter(function (e) { return e.chart && sameRemoval(e, entry); })[0];
+    var out = { teams: JSON.parse(JSON.stringify(teams || [])), removedDuties: list, master: copyMaster(master), restored: false, assigned: false };
+    if (!hit) return out;
+    out.removedDuties = list.filter(function (e) { return e !== hit; });
+    addMasterDuty(out.master, hit.kind, hit.text);
+    hit.assignments.forEach(function (a) {
+      var team = out.teams.filter(function (t) { return t.color === a.team; })[0];
+      if (!team) return;
+      if (teamHasDuty(team, hit.kind, hit.text)) { out.teams = keepDone(out.teams, a.team, hit.kind, hit.text, a.done); return; }
+      out.teams = addTeamDuty(out.teams, a.team, hit.kind, hit.text);
+      if (a.done) out.teams = toggleTeamDone(out.teams, a.team, hit.kind, hit.text);
+      out.assigned = true;
+    });
+    out.restored = true;
+    return out;
+  }
+
+  // Bring back every built-in duty missing from the master chart. Custom duties are left alone.
+  function repairBuiltinDuties(master, builtin) {
+    var lists = dutyLists(builtin);
+    var out = { master: copyMaster(master), added: [] };
+    DUTY_KINDS.forEach(function (kind) {
+      lists[kind].forEach(function (text) {
+        if (!listHasDuty(out.master[kind], text)) out.added.push({ kind: kind, text: text });
+        addMasterDuty(out.master, kind, text);
+      });
+    });
+    return out;
+  }
+
+  // Every Removed entry (oldest first), then the missing built-ins. count is what comes back:
+  // one per entry for the chart or a team still here, plus built-ins no entry already covers.
+  function restoreAllDuties(teams, removed, master, builtin) {
+    var list = normalizeRemovedDuties(removed);
+    var colors = (teams || []).map(function (t) { return t.color; });
+    var out = { teams: JSON.parse(JSON.stringify(teams || [])), removedDuties: list, master: copyMaster(master), assigned: [], count: 0 };
+    var shown = list.filter(function (e) { return e.chart || colors.indexOf(e.team) >= 0; });
+    var missing = repairBuiltinDuties(master, builtin).added;
+    out.count = shown.length + missing.filter(function (m) {
+      return !shown.some(function (e) { return e.kind === m.kind && dutyKey(e.text) === dutyKey(m.text); });
+    }).length;
+    list.forEach(function (e) {
+      var r = e.chart
+        ? restoreChartDuty(out.teams, out.removedDuties, e, out.master)
+        : restoreRemovedDuty(out.teams, out.removedDuties, e);
+      out.teams = r.teams;
+      out.removedDuties = r.removedDuties;
+      if (r.master) out.master = r.master;
+      if (e.chart ? r.assigned : r.restored) out.assigned.push(e.text);
+    });
+    out.master = repairBuiltinDuties(out.master, builtin).master;
     return out;
   }
 
@@ -1884,6 +2001,11 @@
     normalizeRemovedDuties: normalizeRemovedDuties,
     recordRemovedDuty: recordRemovedDuty,
     restoreRemovedDuty: restoreRemovedDuty,
+    chartRemovalEntry: chartRemovalEntry,
+    pruneRemovedTeams: pruneRemovedTeams,
+    restoreChartDuty: restoreChartDuty,
+    repairBuiltinDuties: repairBuiltinDuties,
+    restoreAllDuties: restoreAllDuties,
     extraOpeningFromTeams: extraOpeningFromTeams,
     ensureFloorEdits: ensureFloorEdits,
     splitDuties: splitDuties,

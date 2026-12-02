@@ -205,11 +205,15 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 .pkt-chip.done { border-color:var(--green); background:rgba(63,168,106,0.16); }
 .pkt-chip.done .pkt-chip-label::before { content:"\2713"; margin-right:4px; color:var(--green); font-weight:700; }
 .pkt-chip.done .pkt-chip-text { text-decoration:line-through; opacity:.7; }
+.dc-all { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; }
+.dc-restore-all { background:none; border:1px solid var(--border-h); border-radius:8px; color:var(--text-1); font-size:12px; font-weight:600; cursor:pointer; min-height:40px; padding:0 14px; touch-action:manipulation; }
+.dc-restore-all:disabled { color:var(--text-3); cursor:default; }
 .dc-removed { margin-top:8px; }
 .dc-removed ul { list-style:none; margin:0; padding:0; }
 .dc-removed li { display:flex; align-items:center; gap:6px; font-size:12px; padding:2px 0; border-bottom:1px solid var(--divider); }
 .dc-restore { background:none; border:1px solid var(--border-h); border-radius:8px; color:var(--text-1); font-size:11px; cursor:pointer; min-height:32px; padding:0 10px; }
 #pkt-toast { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom, 0px)); z-index:1000; display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 24px); box-sizing:border-box; padding:6px 6px 6px 14px; background:#111; color:#fff; border:1px solid #555; border-radius:10px; font-size:13px; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+#pkt-toast span:only-child { padding:8px 8px 8px 0; }
 #pkt-toast button { flex:none; min-height:44px; min-width:64px; background:#fff; color:#111; border:0; border-radius:8px; font-weight:700; cursor:pointer; }
 .dc-row { display:flex; align-items:center; gap:6px; font-size:12px; padding:2px 0; border-bottom:1px solid var(--divider); }
 .dc-text { flex:1; min-width:0; }
@@ -310,7 +314,7 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
   .pkt-sheet .pkt-chip.done .pkt-chip-label::before { color:#111; }
   .pkt-sheet .pkt-chip.done .pkt-chip-text { opacity:1; }
   .pkt-sheet .pkt-chip-label { min-height:0; padding:1px 8px; }
-  .pkt-sheet .pkt-chip-x, #pkt-toast, .pkt-sheet details.duty-chart > details.dc-removed { display:none !important; }
+  .pkt-sheet .pkt-chip-x, #pkt-toast, .pkt-sheet details.duty-chart > div.dc-all, .pkt-sheet details.duty-chart > details.dc-removed { display:none !important; }
   .pkt-sheet details.pkt-fold:not([open])::details-content, .pkt-sheet .duty-chart:not([open])::details-content, .pkt-sheet .dc-group:not([open])::details-content { content-visibility:visible; display:block; }
   .pkt-sheet details.pkt-fold:not([open]) > :not(summary), .pkt-sheet .duty-chart:not([open]) > :not(summary), .pkt-sheet .dc-group:not([open]) > :not(summary) { display:block !important; }
   .pkt-sheet details.pkt-fold:not([open]) > table { display:table !important; }
@@ -325,7 +329,7 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 <script src="scripts/contact-privacy.js?v=1127a"></script>
 <script src="scripts/water-towers.js?v=1124d"></script>
 <script src="theme.js?v=1124c"></script>
-<script src="scripts/pre-shift-lib.js?v=1202b"></script>
+<script src="scripts/pre-shift-lib.js?v=1202c"></script>
 </head>
 <body class="bb-ref">
 <div class="page-wrap">
@@ -973,7 +977,7 @@ function fmtDate(iso) {
           Object.keys(pD.assignments || {}).forEach(function (k) { if (pD.assignments[k] === gone) pD.assignments[k] = ""; });
           pD.sections = (pD.sections || []).filter(function (b) { return b.team !== gone; });
           // A later team on the same color must not inherit these
-          pD.removedDuties = (pD.removedDuties || []).filter(function (e) { return e.team !== gone; });
+          pD.removedDuties = PreShift.pruneRemovedTeams(pD.removedDuties, specD.map(function (t) { return t.color; }));
           if (inkState[i] && inkState[i].team === gone) inkState[i].team = "";
           rebuildTeams(i, meals, pD, specD);
           return;
@@ -1019,7 +1023,7 @@ function fmtDate(iso) {
           all2[p2.key] = all2[p2.key] || {};
           all2[p2.key].teams = p2.teams;
           all2[p2.key].teamCount = p2.teams.length;
-          p2.removedDuties = (p2.removedDuties || []).filter(function (e) { return next2.some(function (t) { return t.color === e.team; }); });
+          p2.removedDuties = PreShift.pruneRemovedTeams(p2.removedDuties, next2.map(function (t) { return t.color; }));
           all2[p2.key].removedDuties = p2.removedDuties;
           hideToast();
           savePacketStore(all2);
@@ -1073,7 +1077,9 @@ function fmtDate(iso) {
     if (swap) swap.color = old;
     Object.keys(p.assignments || {}).forEach(function (k) { p.assignments[k] = map(p.assignments[k]); });
     (p.sections || []).forEach(function (b) { b.team = map(b.team); });
-    (p.removedDuties || []).forEach(function (e) { e.team = map(e.team); });
+    (p.removedDuties || []).forEach(function (e) {
+      (e.chart ? e.assignments : [e]).forEach(function (a) { a.team = map(a.team); });
+    });
     if (inkState[i] && inkState[i].team) inkState[i].team = map(inkState[i].team);
     var all = loadPacketStore();
     all[p.key] = all[p.key] || {};
@@ -1287,18 +1293,30 @@ function fmtDate(iso) {
               '<button type="button" class="dc-x" data-duty-del="' + esc(r.text) + '" data-duty-kind="' + g.kind + '" aria-label="Remove duty">×</button></li>';
           }).join("") + '</ul>' +
           '<input class="dc-new" data-duty-new="' + g.kind + '" placeholder="+ Add ' + g.kind + ' duty"></details>';
-      }).join("") + removedList(p, i) + '</details>';
+      }).join("") + restoreAllRow(p) + removedList(p, i) + '</details>';
   }
-  // Duties taken off a team with the chip x, newest first. Entries for a team that is gone are not shown.
+  function restoreAllPlan(p) {
+    return PreShift.restoreAllDuties(p.teams, p.removedDuties, masterDuties(), { opening: PreShift.OPENING_DUTIES, closing: PreShift.CLOSING_DUTIES });
+  }
+  function restoreAllRow(p) {
+    var n = restoreAllPlan(p).count;
+    return '<div class="dc-all"><button type="button" class="dc-restore-all"' + (n ? '' : ' disabled') + '>Restore all duties' + (n ? ' (' + n + ')' : '') + '</button>' +
+      (n ? '' : '<span class="dc-n">Nothing to restore</span>') + '</div>';
+  }
+  // Removed duties, newest first. Team entries for a team that is gone are not shown; chart entries always are.
   function removedList(p, i) {
     var colors = (p.teams || []).map(function (t) { return t.color; });
-    var list = (p.removedDuties || []).filter(function (e) { return colors.indexOf(e.team) >= 0; }).reverse();
+    var list = (p.removedDuties || []).filter(function (e) { return e.chart || colors.indexOf(e.team) >= 0; }).reverse();
     if (!list.length) return "";
     return '<details class="dc-removed"' + (dcOpen[i + "removed"] ? " open" : "") + '><summary class="dc-kind">Removed <span class="dc-n">' + list.length + '</span></summary><ul>' +
       list.map(function (e) {
-        return '<li><i class="pkt-swatch" style="background:' + (SWATCH[e.team] || "#888") + '"></i>' +
-          '<span class="dc-text">' + esc(e.text) + ' <span class="dc-n">' + (e.kind === "opening" ? "Opening" : "Closing") + ' · ' + esc(e.team) + (e.done ? ' · done' : '') + '</span></span>' +
-          '<button type="button" class="dc-restore" data-duty-kind="' + e.kind + '" data-duty="' + esc(e.text) + '" data-team="' + esc(e.team) + '">Restore</button></li>';
+        var held = e.chart ? e.assignments.map(function (a) { return a.team; }) : [e.team];
+        var where = e.chart ? 'removed from chart' + (held.length ? ', was on ' + held.join(", ") : '') : e.team + (e.done ? ' · done' : '');
+        return '<li>' + (held.length ? held : [""]).map(function (c) {
+            return '<i class="pkt-swatch" style="background:' + (SWATCH[c] || (c ? "#888" : "transparent")) + '"></i>';
+          }).join("") +
+          '<span class="dc-text">' + esc(e.text) + ' <span class="dc-n">' + (e.kind === "opening" ? "Opening" : "Closing") + ' · ' + esc(where) + '</span></span>' +
+          '<button type="button" class="dc-restore" data-duty-kind="' + e.kind + '" data-duty="' + esc(e.text) + '"' + (e.chart ? ' data-chart="1"' : ' data-team="' + esc(e.team) + '"') + '>Restore</button></li>';
       }).join("") + '</ul></details>';
   }
   var dcOpen = {};
@@ -1323,11 +1341,39 @@ function fmtDate(iso) {
   function restoreDuty(i, meals, entry) {
     hideToast();
     var p = persistPacket(i, meals);
-    var r = PreShift.restoreRemovedDuty(p.teams, p.removedDuties, entry);
+    var r = entry.chart
+      ? PreShift.restoreChartDuty(p.teams, p.removedDuties, entry, masterDuties())
+      : PreShift.restoreRemovedDuty(p.teams, p.removedDuties, entry);
     p.teams = r.teams;
     p.removedDuties = r.removedDuties;
-    if (r.restored) p.skipDuties = (p.skipDuties || []).filter(function (x) { return dkey(x) !== dkey(entry.text); });
+    if (entry.chart && r.restored) saveMaster(r.master);
+    if (entry.chart ? r.assigned : r.restored) p.skipDuties = (p.skipDuties || []).filter(function (x) { return dkey(x) !== dkey(entry.text); });
     saveDutyState(i, meals, p);
+  }
+  function restoreAll(i, meals) {
+    hideToast();
+    var p = persistPacket(i, meals);
+    var r = restoreAllPlan(p);
+    if (!r.count) return;
+    var back = r.assigned.map(dkey);
+    p.teams = r.teams;
+    p.removedDuties = r.removedDuties;
+    p.skipDuties = (p.skipDuties || []).filter(function (x) { return back.indexOf(dkey(x)) < 0; });
+    saveMaster(r.master);
+    saveDutyState(i, meals, p);
+    showToast("Restored " + r.count);
+  }
+  // The chart row x: off the master list and every team, remembered so it can come back
+  function removeFromChart(i, meals, kind, text) {
+    var p = persistPacket(i, meals);
+    var entry = PreShift.chartRemovalEntry(p.teams, kind, text);
+    p.removedDuties = PreShift.recordRemovedDuty(p.removedDuties, entry);
+    var m = masterDuties();
+    m[kind] = m[kind].filter(function (x) { return dkey(x) !== dkey(text); });
+    m.removed = (m.removed || []).concat([text]);
+    saveMaster(m);
+    setDutyTeam(i, meals, kind, text, "");
+    showUndo(i, meals, entry);
   }
   var toastTimer = 0;
   function hideToast() {
@@ -1335,14 +1381,17 @@ function fmtDate(iso) {
     var old = $("pkt-toast"); if (old) old.remove();
   }
   function showUndo(i, meals, entry) {
+    showToast("Removed " + entry.text + " from " + (entry.chart ? "the chart" : entry.team), function () { restoreDuty(i, meals, entry); });
+  }
+  function showToast(message, undo) {
     hideToast();
     var box = document.createElement("div");
     box.id = "pkt-toast";
     box.setAttribute("role", "status");
-    box.innerHTML = '<span>Removed ' + esc(entry.text) + ' from ' + esc(entry.team) + '</span><button type="button">Undo</button>';
-    box.querySelector("button").addEventListener("click", function () { restoreDuty(i, meals, entry); });
+    box.innerHTML = '<span>' + esc(message) + '</span>' + (undo ? '<button type="button">Undo</button>' : '');
+    if (undo) box.querySelector("button").addEventListener("click", undo);
     document.body.appendChild(box);
-    toastTimer = setTimeout(hideToast, 8000);
+    toastTimer = setTimeout(hideToast, undo ? 8000 : 3000);
   }
   // Updates the chip in place so the page does not jump
   function toggleChip(i, meals, b) {
@@ -1437,17 +1486,15 @@ function fmtDate(iso) {
     });
     root.querySelectorAll(".dc-restore").forEach(function (b) {
       b.addEventListener("click", function () {
-        restoreDuty(i, meals, { kind: b.getAttribute("data-duty-kind"), text: b.getAttribute("data-duty"), team: b.getAttribute("data-team") });
+        restoreDuty(i, meals, { kind: b.getAttribute("data-duty-kind"), text: b.getAttribute("data-duty"), team: b.getAttribute("data-team"), chart: b.getAttribute("data-chart") === "1" });
       });
+    });
+    root.querySelectorAll(".dc-restore-all").forEach(function (b) {
+      b.addEventListener("click", function () { restoreAll(i, meals); });
     });
     root.querySelectorAll(".dc-x").forEach(function (b) {
       b.addEventListener("click", function () {
-        var kind = b.getAttribute("data-duty-kind"), text = b.getAttribute("data-duty-del");
-        var m = masterDuties();
-        m[kind] = m[kind].filter(function (x) { return dkey(x) !== dkey(text); });
-        m.removed = (m.removed || []).concat([text]);
-        saveMaster(m);
-        setDutyTeam(i, meals, kind, text, "");
+        removeFromChart(i, meals, b.getAttribute("data-duty-kind"), b.getAttribute("data-duty-del"));
       });
     });
     root.querySelectorAll(".dc-new").forEach(function (inp) {
