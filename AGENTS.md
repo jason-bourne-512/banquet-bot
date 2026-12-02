@@ -40,6 +40,16 @@ Captain reports: vary wording so each sounds human, never templated. Each event 
 
 Preserve the hand-written day summaries. An automatic day-summary rebuild was tried and reverted at Jason's request; do not reintroduce it without being asked. Future staging, changeover, conflict detection, or decision-support ideas are not authorization to implement them.
 
+## Close, delete, add standard
+
+Jason's rule: every item a user sees in an editable list or board must be closable or deletable, with a way to add a new one. The timeline and duty chart on `pre-shift.html` are the reference implementations.
+
+- Deletes must be undoable: an Undo toast plus a Removed list with Restore.
+- Store removed items in the existing `bb-preshift-*` localStorage entry for that packet.
+- New features follow this from the start.
+- Changes must never clear or overwrite saved data.
+- New saved fields are additive and validated on load.
+
 ## Local testing and completion
 
 1. Inspect dependencies and affected consumers before editing. Make incremental changes and preserve working functionality.

@@ -872,6 +872,51 @@ const printSrc = pageHtml.slice(pageHtml.indexOf("function buildPrintSheet("), p
 assert.match(printSrc, /pp-diag/);
 assert.ok(!/fold/i.test(printSrc), "print sheet ignores fold state");
 
+// Timeline steps: delete and restore keep position and every field
+{
+  const mk = function (label) { return { time: "5:00", label: label, items: [label + " detail"], owners: ["Alex"] }; };
+  const steps = [mk("A"), mk("B"), mk("C")];
+  const text = JSON.stringify(steps);
+  const gone = PreShift.removeStep(steps, undefined, 1);
+  assert.deepEqual(gone.steps.map(function (s) { return s.label; }), ["A", "C"]);
+  assert.deepEqual(gone.removedSteps, [{ index: 1, step: mk("B") }]);
+  assert.equal(JSON.stringify(steps), text, "removeStep does not change its input");
+  const back = PreShift.restoreStep(gone.steps, gone.removedSteps, gone.entry);
+  assert.deepEqual([back.restored, back.steps, back.removedSteps], [true, steps, []]);
+  assert.equal(PreShift.restoreStep(back.steps, back.removedSteps, gone.entry).restored, false);
+  const clamped = PreShift.restoreStep([mk("A")], [{ index: 9, step: mk("Z") }], { index: 9, step: mk("Z") });
+  assert.deepEqual(clamped.steps.map(function (s) { return s.label; }), ["A", "Z"]);
+  assert.equal(PreShift.removeStep(steps, [], 7).entry, null);
+  let log = [];
+  for (let n = 0; n < 60; n++) log = PreShift.removeStep([mk("S" + n)], log, 0).removedSteps;
+  assert.deepEqual([log.length, log[0].step.label, log[49].step.label], [50, "S10", "S59"], "cap keeps the newest 50");
+  const good = { index: 0, step: mk("A") };
+  assert.deepEqual(PreShift.normalizeRemovedSteps([null, "x", {}, { index: -1, step: mk("A") }, { index: "0", step: mk("A") },
+    { index: 0, step: { time: 5, label: "A", items: [], owners: [] } }, { index: 0, step: { time: "", label: "", items: "x", owners: [] } }, good]), [good]);
+  assert.deepEqual(PreShift.normalizeRemovedSteps([{ index: 0, step: { time: "", label: "", items: ["a", 4, null], owners: [{}] } }])[0].step.items, ["a"]);
+  assert.deepEqual(PreShift.normalizeRemovedSteps("bad"), []);
+
+  // Saved packets: old data keeps today's behavior, edited timelines keep deletions
+  const base = rich.packet;
+  const noCork = base.steps.slice(1);
+  const old = PreShift.mergePacket(base, { steps: noCork });
+  assert.deepEqual(old.steps, base.steps, "old saved steps still get the corkboard step back");
+  assert.ok(!("stepsEdited" in old));
+  assert.deepEqual(old.removedSteps, []);
+  assert.deepEqual(PreShift.mergePacket(base, { steps: noCork, stepsEdited: "yes" }).steps, base.steps);
+  const removed = PreShift.removeStep(base.steps, [], 0);
+  const edited = PreShift.mergePacket(base, { steps: removed.steps, stepsEdited: true, removedSteps: removed.removedSteps.concat([{ index: "bad" }]) });
+  assert.deepEqual(edited.steps, noCork, "deleted corkboard step stays deleted");
+  assert.equal(edited.stepsEdited, true);
+  assert.deepEqual(edited.removedSteps, removed.removedSteps);
+  assert.deepEqual(PreShift.mergePacket(base, { steps: [], stepsEdited: true }).steps, []);
+  assert.deepEqual(PreShift.mergePacket(base, { location: "Primrose B" }).steps, base.steps, "no saved steps: default timeline");
+  assert.equal(PreShift.timelineEdited(base, JSON.parse(JSON.stringify(base))), false);
+  assert.equal(PreShift.timelineEdited(base, { steps: noCork }), true);
+  assert.equal(PreShift.timelineEdited(base, { steps: base.steps, removedSteps: removed.removedSteps }), true);
+  assert.equal(PreShift.timelineEdited(base, { steps: base.steps, stepsEdited: true }), true);
+}
+
 console.log("PASS: analysis, spoken scripts, later slots, questions for the manager, no prices or dashes. Meals:", meals.map(function (m) { return m.group; }).join(" | "));
 
 // A restore never loses a done mark when the team already holds the duty again (overlapping removals)

@@ -1805,6 +1805,57 @@
     };
   }
 
+  // ---- Timeline steps: delete with undo. None of these change their input. ----
+  var REMOVED_STEP_CAP = 50;
+
+  function copyStep(s) {
+    return {
+      time: String((s && s.time) || ""),
+      label: String((s && s.label) || ""),
+      items: stringList(s && s.items),
+      owners: stringList(s && s.owners)
+    };
+  }
+
+  // Saved "Removed" timeline entries: well formed ones only, newest 50 (newest last)
+  function normalizeRemovedSteps(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (e) {
+      var s = e && e.step;
+      if (!s || typeof e.index !== "number" || !(e.index >= 0) || e.index % 1 !== 0) return;
+      if (typeof s.time !== "string" || typeof s.label !== "string" || !Array.isArray(s.items) || !Array.isArray(s.owners)) return;
+      out.push({ index: e.index, step: copyStep(s) });
+    });
+    return out.slice(-REMOVED_STEP_CAP);
+  }
+
+  function removeStep(steps, removed, at) {
+    var out = { steps: (steps || []).map(copyStep), removedSteps: normalizeRemovedSteps(removed), entry: null };
+    if (!(at >= 0 && at < out.steps.length && at % 1 === 0)) return out;
+    out.entry = { index: at, step: out.steps.splice(at, 1)[0] };
+    out.removedSteps = normalizeRemovedSteps(out.removedSteps.concat([out.entry]));
+    return out;
+  }
+
+  // Back at its old position (or the end, if the list is now shorter). The newest matching entry is used.
+  function restoreStep(steps, removed, entry) {
+    var out = { steps: (steps || []).map(copyStep), removedSteps: normalizeRemovedSteps(removed), restored: false };
+    var want = JSON.stringify(normalizeRemovedSteps([entry])[0] || null);
+    var i = out.removedSteps.length - 1;
+    while (i >= 0 && JSON.stringify(out.removedSteps[i]) !== want) i--;
+    if (i < 0) return out;
+    var hit = out.removedSteps.splice(i, 1)[0];
+    out.steps.splice(Math.min(hit.index, out.steps.length), 0, hit.step);
+    out.restored = true;
+    return out;
+  }
+
+  // True once the timeline has been edited. It stays true, so deleted base steps stay deleted.
+  function timelineEdited(base, p) {
+    if (p.stepsEdited === true || normalizeRemovedSteps(p.removedSteps).length) return true;
+    return JSON.stringify((p.steps || []).map(copyStep)) !== JSON.stringify(((base && base.steps) || []).map(copyStep));
+  }
+
   function mergePacket(base, saved) {
     if (!saved) return base;
     var out = buildServerPacket({ group: base.group, date: base.date, room: base.room });
@@ -1837,7 +1888,7 @@
           owners: Array.isArray(s.owners) ? s.owners.map(String) : (def.owners || []).slice()
         };
       });
-      if (!out.steps.some(function (s) { return /PIN THE CORKBOARD/i.test(s.label); })) {
+      if (saved.stepsEdited !== true && !out.steps.some(function (s) { return /PIN THE CORKBOARD/i.test(s.label); })) {
         out.steps = [corkboardPacketStep()].concat(out.steps);
       }
     }
@@ -1866,6 +1917,8 @@
     if (Array.isArray(saved.skipDuties)) out.skipDuties = migrateDutyList(saved.skipDuties.map(String));
     if (saved.tablePins && typeof saved.tablePins === "object") out.tablePins = normalizeTablePins(saved.tablePins);
     out.removedDuties = normalizeRemovedDuties(saved.removedDuties);
+    out.removedSteps = normalizeRemovedSteps(saved.removedSteps);
+    if (saved.stepsEdited === true) out.stepsEdited = true;
     return out;
   }
 
@@ -2022,6 +2075,10 @@
     pickDiagram: pickDiagram,
     buildServerPacket: buildServerPacket,
     mergePacket: mergePacket,
+    normalizeRemovedSteps: normalizeRemovedSteps,
+    removeStep: removeStep,
+    restoreStep: restoreStep,
+    timelineEdited: timelineEdited,
     normalizeSectionBox: normalizeSectionBox,
     sectionBoxFromDrag: sectionBoxFromDrag,
     normalizeSections: normalizeSections,

@@ -166,6 +166,13 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 .pkt-steps { list-style:none; display:flex; flex-direction:column; gap:10px; margin: 0 0 12px; }
 .pkt-step { border:1px solid var(--divider); border-radius:8px; padding:8px; }
 .pkt-step-row { display:grid; grid-template-columns: 90px 1fr; gap:8px; margin-bottom:6px; }
+.pkt-step .pkt-step-row { grid-template-columns: 90px 1fr 32px; }
+.pkt-step-x { align-self:end; width:32px; height:32px; background:none; border:0; border-radius:8px; color:var(--text-3); font-size:18px; line-height:1; cursor:pointer; padding:0; touch-action:manipulation; }
+.pkt-step-x:hover { color:var(--red); background:var(--red-dim); }
+.pkt-step-add { min-height:40px; margin:0 0 12px; padding:0 14px; background:none; border:1px solid var(--border-h); border-radius:8px; color:var(--text-1); font-size:12px; font-weight:600; cursor:pointer; touch-action:manipulation; }
+.pkt-step-removed { margin:0 0 12px; }
+.pkt-step-removed ul { list-style:none; margin:0; padding:0; }
+.pkt-step-removed li { display:flex; align-items:center; gap:6px; font-size:12px; padding:2px 0; border-bottom:1px solid var(--divider); }
 .pkt-diagram { margin-top: 12px; }
 .pkt-diagram-img { width:100%; height:auto; border-radius:8px; border:1px solid var(--border); background:#0b0d10; display:none; pointer-events:none; }
 .pkt-diagram-ph { padding:18px 12px; border:1px dashed var(--border-h); border-radius:8px; color:var(--text-2); font-size:13px; text-align:center; }
@@ -283,7 +290,7 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
   #pkt-print table { width:100%; border-collapse:collapse; }
   .pp-teams th { text-align:left; font-size:8px; text-transform:uppercase; letter-spacing:.6px; color:#555; border-bottom:1px solid #999; padding:2px 4px; }
   .pp-teams td { border-bottom:1px solid #ddd; padding:3px 4px; vertical-align:top; }
-  .pp-teams td:first-child { width:22%; } .pp-teams td:nth-child(2) { width:14%; }
+  .pp-teams td:first-child { width:22%; } .pp-teams td:nth-child(n+2) { width:39%; }
   .pp-teams i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:0; }
   .pp-names { color:#333; }
   .pp-dim { color:#555; }
@@ -315,6 +322,7 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
   .pkt-sheet .pkt-chip.done .pkt-chip-text { opacity:1; }
   .pkt-sheet .pkt-chip-label { min-height:0; padding:1px 8px; }
   .pkt-sheet .pkt-chip-x, #pkt-toast, .pkt-sheet details.duty-chart > div.dc-all, .pkt-sheet details.duty-chart > details.dc-removed { display:none !important; }
+  .pkt-sheet .pkt-step-x, .pkt-sheet details.pkt-fold[data-fold="steps"] > .pkt-step-add, .pkt-sheet details.pkt-fold[data-fold="steps"] > .pkt-step-removed { display:none !important; }
   .pkt-sheet details.pkt-fold:not([open])::details-content, .pkt-sheet .duty-chart:not([open])::details-content, .pkt-sheet .dc-group:not([open])::details-content { content-visibility:visible; display:block; }
   .pkt-sheet details.pkt-fold:not([open]) > :not(summary), .pkt-sheet .duty-chart:not([open]) > :not(summary), .pkt-sheet .dc-group:not([open]) > :not(summary) { display:block !important; }
   .pkt-sheet details.pkt-fold:not([open]) > table { display:table !important; }
@@ -329,7 +337,7 @@ body { background:var(--bg); color:var(--text-1); font-family:'Inter',sans-serif
 <script src="scripts/contact-privacy.js?v=1127a"></script>
 <script src="scripts/water-towers.js?v=1124d"></script>
 <script src="theme.js?v=1124c"></script>
-<script src="scripts/pre-shift-lib.js?v=1202c"></script>
+<script src="scripts/pre-shift-lib.js?v=1202d"></script>
 </head>
 <body class="bb-ref">
 <div class="page-wrap">
@@ -654,6 +662,7 @@ function fmtDate(iso) {
         '<div class="pkt-step-row">' +
           '<div><label>Time</label><input class="pkt-input" data-pkt="' + i + '" data-k="time" data-s="' + si + '" value="' + esc(s.time || "") + '"></div>' +
           '<div><label>Step</label><input class="pkt-input" data-pkt="' + i + '" data-k="label" data-s="' + si + '" value="' + esc(s.label || "") + '"></div>' +
+          '<button type="button" class="pkt-step-x" data-act="del-step" data-pkt="' + i + '" data-s="' + si + '" aria-label="Remove timeline item">×</button>' +
         '</div>' +
         '<label>Details</label><textarea class="pkt-area" data-pkt="' + i + '" data-k="items" data-s="' + si + '">' + esc((s.items || []).join("\n")) + '</textarea>' +
         (s.owners && s.owners.length ? '<label>Who</label>' + owners : '') +
@@ -712,7 +721,9 @@ function fmtDate(iso) {
         '<details class="pkt-fold" data-fold="location"' + (foldOpen(p.key, "location") ? " open" : "") + '><summary>Breakdown and hotbox</summary>' +
         '<div class="pkt-loc"><label for="pkt-loc-' + i + '">Room</label><input id="pkt-loc-' + i + '" class="pkt-input" data-pkt="' + i + '" data-k="location" placeholder="Room" value="' + esc(p.location || "") + '"></div></details>' +
         '<details class="pkt-fold" data-fold="steps"' + (foldOpen(p.key, "steps") ? " open" : "") + '><summary>Timeline</summary>' +
-        '<ol class="pkt-steps">' + steps + '</ol></details>' +
+        '<ol class="pkt-steps">' + steps + '</ol>' +
+        '<button type="button" class="pkt-step-add" data-act="add-step" data-pkt="' + i + '">+ Add timeline item</button>' +
+        removedStepList(p, i) + '</details>' +
         '<details class="pkt-fold" data-fold="specials"' + (foldOpen(p.key, "specials") ? " open" : "") + '><summary>Special plates</summary>' +
         '<div class="pkt-specials">' + specials + '</div></details>' +
         '<details class="pkt-diagram pkt-fold" data-fold="diagram"' + (foldOpen(p.key, "diagram") ? " open" : "") + '><summary>Room diagram and sections</summary>' +
@@ -725,6 +736,18 @@ function fmtDate(iso) {
           '<div class="pkt-assign">' + assigns + '</div>' +
         '</details>' +
       '</div></div>';
+  }
+
+  // Removed timeline items, newest first
+  function removedStepList(p, i) {
+    var list = p.removedSteps || [];
+    if (!list.length) return "";
+    return '<div class="pkt-step-removed"><div class="pkt-assign-label">Removed</div><ul>' +
+      list.map(function (e, r) {
+        var text = [e.step.time, e.step.label].filter(function (v) { return v.trim(); }).join(" · ") || e.step.items.join(" · ") || "Blank item";
+        return '<li><span class="dc-text">' + esc(text) + '</span>' +
+          '<button type="button" class="dc-restore" data-act="restore-step" data-pkt="' + i + '" data-r="' + r + '">Restore</button></li>';
+      }).reverse().join("") + '</ul></div>';
   }
 
   function readPacketFromDom(i, meals) {
@@ -777,7 +800,9 @@ function fmtDate(iso) {
     var p = readPacketFromDom(i, meals);
     meals[i].packetLive = p;
     var all = loadPacketStore();
-    all[p.key] = {
+    p.removedSteps = PreShift.normalizeRemovedSteps(p.removedSteps);
+    if (PreShift.timelineEdited(meals[i].packet, p)) p.stepsEdited = true;
+    all[p.key] = Object.assign({}, all[p.key], {
       teams: p.teams,
       teamCount: (p.teams || []).length,
       location: p.location,
@@ -789,10 +814,58 @@ function fmtDate(iso) {
       sections: PreShift.normalizeSections(p.sections || []),
       tablePins: PreShift.normalizeTablePins(p.tablePins || {}),
       skipDuties: p.skipDuties || [],
-      removedDuties: PreShift.normalizeRemovedDuties(p.removedDuties)
-    };
+      removedDuties: PreShift.normalizeRemovedDuties(p.removedDuties),
+      removedSteps: p.removedSteps
+    });
+    if (p.stepsEdited) all[p.key].stepsEdited = true;
     savePacketStore(all);
     return p;
+  }
+
+  // Blur first: a focused field saves while the page and the data still line up by position
+  function readForStepChange(i, meals) {
+    var root = document.getElementById("pkt-" + i), el = document.activeElement;
+    if (root && el && root.contains(el)) el.blur();
+    return persistPacket(i, meals);
+  }
+  function saveSteps(i, meals, p) {
+    p.stepsEdited = true;
+    meals[i].packetLive = p;
+    var all = loadPacketStore();
+    all[p.key] = all[p.key] || {};
+    all[p.key].steps = p.steps;
+    all[p.key].removedSteps = p.removedSteps;
+    all[p.key].stepsEdited = true;
+    savePacketStore(all);
+    saveFold(p.key, "steps", true);
+    redrawPacket(i, meals);
+  }
+  function addStep(i, meals) {
+    var p = readForStepChange(i, meals);
+    p.steps = p.steps.concat([{ time: "", label: "", items: [], owners: [] }]);
+    hideToast();
+    saveSteps(i, meals, p);
+    var input = document.querySelector('#pkt-' + i + ' [data-k="time"][data-s="' + (p.steps.length - 1) + '"]');
+    if (input) input.focus();
+  }
+  function deleteStep(i, meals, at) {
+    var p = readForStepChange(i, meals);
+    var r = PreShift.removeStep(p.steps, p.removedSteps, at);
+    if (!r.entry) return;
+    p.steps = r.steps;
+    p.removedSteps = r.removedSteps;
+    saveSteps(i, meals, p);
+    var name = r.entry.step.label.trim() || r.entry.step.time.trim() || "item";
+    showToast("Removed " + name + " from the timeline", function () { bringBackStep(i, meals, r.entry); });
+  }
+  function bringBackStep(i, meals, entry) {
+    hideToast();
+    var p = readForStepChange(i, meals);
+    var r = PreShift.restoreStep(p.steps, p.removedSteps, entry);
+    if (!r.restored) return;
+    p.steps = r.steps;
+    p.removedSteps = r.removedSteps;
+    saveSteps(i, meals, p);
   }
 
   function redrawPacket(i, meals) {
@@ -982,6 +1055,9 @@ function fmtDate(iso) {
           rebuildTeams(i, meals, pD, specD);
           return;
         }
+        if (act === "add-step") { addStep(i, meals); return; }
+        if (act === "del-step") { deleteStep(i, meals, +btn.getAttribute("data-s")); return; }
+        if (act === "restore-step") { bringBackStep(i, meals, meals[i].packetLive.removedSteps[+btn.getAttribute("data-r")]); return; }
         if (act === "pin-mode") {
           inkState[i] = inkState[i] || {};
           inkState[i].pins = !inkState[i].pins;
@@ -1525,20 +1601,14 @@ function fmtDate(iso) {
   function buildPrintSheet(i, meals) {
     var p = persistPacket(i, meals), m = meals[i];
     var old = document.getElementById("pkt-print"); if (old) old.remove();
-    var loads = PreShift.teamLoads(p.teams, p.assignments, p.seatsPerTable);
-    function tablesOf(color) {
-      return Object.keys(p.assignments || {}).filter(function (k) { return p.assignments[k] === color; })
-        .sort(function (a, b) { return a - b; }).join(", ");
-    }
     function filled(a) { return (a || []).map(function (x) { return String(x || "").trim(); }).filter(Boolean); }
     function marked(t, kind) {
       return filled(t[kind]).map(function (d) { return PreShift.teamDutyDone(t, kind, d) ? "✓ " + d : d; });
     }
-    var teams = (p.teams || []).map(function (t, ti) {
-      var names = filled(t.names), tb = tablesOf(t.color), g = loads[ti] && loads[ti].guests;
+    var teams = (p.teams || []).map(function (t) {
+      var names = filled(t.names);
       return '<tr><td><i style="background:' + (SWATCH[t.color] || "#888") + '"></i><b>' + esc(t.color) + '</b>' +
         '<div class="pp-names">' + (names.length ? esc(names.join(" / ")) : "______ / ______") + '</div></td>' +
-        '<td>' + (tb ? esc(tb) : "–") + (g ? '<div class="pp-dim">' + g + ' guests</div>' : '') + '</td>' +
         '<td>' + esc(marked(t, "opening").join(", ")) + '</td><td>' + esc(marked(t, "closing").join(", ")) + '</td></tr>';
     }).join("");
     var steps = (p.steps || []).map(function (st) {
@@ -1564,7 +1634,7 @@ function fmtDate(iso) {
         '<div class="pp-line"><b>' + esc(m.group) + '</b>' + printContact(m.contact) + (m.mgr ? ' · Manager ' + esc(m.mgr) : '') + ' · ' + esc(fmtDate(m.date)) + '</div>' +
         '<div class="pp-meta">' + esc(m.time || "") + ' · ' + esc(m.room || "") + (countPill(m.counts) ? ' · ' + esc(countPill(m.counts)) : '') + '</div></div>' +
       '<div class="pp-h">Assignments</div>' +
-      '<table class="pp-teams"><thead><tr><th>Team</th><th>Tables</th><th>Opening</th><th>Closing</th></tr></thead><tbody>' + teams + '</tbody></table>' +
+      '<table class="pp-teams"><thead><tr><th>Team</th><th>Opening</th><th>Closing</th></tr></thead><tbody>' + teams + '</tbody></table>' +
       '<div class="pp-cols"><div><div class="pp-h">Timeline</div><table class="pp-steps">' + steps + '</table></div>' +
         '<div>' + (specials ? '<div class="pp-h">Reminders</div><ul class="pp-sp">' + specials + '</ul>' : '') +
         (String(p.location || "").trim() ? '<div class="pp-h">Breakdown and hotbox</div><div>' + esc(p.location) + '</div>' : '') + '</div></div></div>' +
