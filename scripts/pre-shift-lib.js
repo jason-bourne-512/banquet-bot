@@ -548,7 +548,7 @@
     }
     if (kind === "tsae-plated") {
       fact("BEO notes", "Lunch event order 12:00 to 2:00 PM: guarantee 300, plated airline chicken lunch. Pre-set arugula salad and pre-set red velvet cake. Rolls, butter, coffee and hot tea. Pre-set silverware, water glasses, and napkins by 11:00. Doors 12:00, service 12:20 after a short announcement. Welcome from Visit Austin at 12:30, awards at 12:55, program ends at 2:00. Foyer reception 11:00 to 2:00 with butler-passed cranberry rosemary sparklers and cranberry ginger fizz; the group provides drink napkins.");
-      addQ(questions, asked, mgr, "Thursday's AV set is 42 rounds of 8, the lunch event order dropped its old setup line, the diagram shows 38 rounds of 8, and an earlier note had 44 rounds of 7. What should we set for lunch?");
+      fact("Set", "42 rounds of 8, matching the 12/2 ballroom diagram. Tables are numbered 1 to 42. Tables 40, 41, and 42 are marked not assigned.");
       addQ(questions, asked, mgr, "Any allergies or dietary plates by table, with subs?");
       addQ(questions, asked, mgr, "Is the ballroom water and tea only, or is there wine at lunch?");
       addQ(questions, asked, mgr, "Who calls service at 12:20, and who calls any later pause around the 12:30 welcome and 12:55 awards?");
@@ -731,7 +731,7 @@
     }
     if (f.kind === "tsae-plated") {
       speak(lines, "Friday is the TSAE luncheon in the Primrose Ballroom. Guarantee is 300. " + who + " is the manager." + (publicContact(f.contact) ? " " + publicContact(f.contact) + " is the contact." : ""));
-      speak(lines, "The lunch set is still being confirmed. Thursday's AV set is 42 rounds of 8, the lunch event order dropped its old setup line, and " + who + "'s ballroom diagram shows 38 rounds of 8. An earlier note had 44 rounds of 7. The event order wins until " + who + " confirms. [ask]", false);
+      speak(lines, "The set is 42 rounds of 8 with black linen, same as Thursday's AV set. The 12/2 ballroom diagram matches that, with tables numbered 1 to 42. Tables 40, 41, and 42 are marked not assigned. There is an 8x24 stage with 2 screens, and an AV table at the back.");
       speak(lines, "From 8:00 to 11:00 we pre-set silverware, water glasses, and napkins. Sponsors set activations and help decorate from 8:00. At 11:00, activations and registration open, and the foyer reception starts with butler-passed cranberry rosemary sparklers and cranberry ginger fizz. The group is bringing napkins for those drinks.");
       speak(lines, "Ballroom doors open at 12:00. At 12:20 the musician pauses, there is a short announcement, and lunch service begins. At 12:30 there is a welcome from Visit Austin, during service. At 12:40 guests keep eating with music. At 12:55 the musician pauses for sponsor recognition, awards, and a TSAE recap. The program ends at 2:00 and the band plays as guests leave. Teardown is 2:00 to 3:30.");
       speak(lines, "Lunch is plated chicken for 300. The salad is pre-set: arugula, frisee, radicchio, blackberries, strawberries, candied pecans, and vanilla honey vinaigrette. The entree is herb roasted airline chicken breast with grilled sunburst squash and roasted tomato quinoa pilaf. Dessert is also pre-set: classic red velvet cake with light cream cheese frosting. Artisan rolls and butter go down, with coffee and hot tea service.");
