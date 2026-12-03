@@ -1340,15 +1340,15 @@ function renderHsm(d) {
   h += `<div class="sortlist" data-sortlist="${d.iso}">`;
   const nextId = (rooms.find(x => !rs(x.o, x.r).done) || {});
   rooms.forEach(({r, i, o, from}, k) => {
-    const id = o + "|" + i, R = roomState(o, r), open = openId == id, flags = r.flags || [], ds = diagsOf(r, o);
+    const id = o + "|" + i, R = roomState(o, r), open = openId == id, ds = diagsOf(r, o);
     const T = tOf(o, r), isNext = nextId.o == o && nextId.i == i;
     h += `<div class="room ${T} ${R.cls} ${open?"open":""} ${isNext?"next":""}" data-sort="${id}">
       <button class="rhead" data-open="${id}">${lead?`<span class="grip" data-grip aria-label="Drag to reorder">⠿</span>`:""}<span class="num">${R.s.done?"✓":k+1}</span>
         <span class="rmain"><span class="rline"><span class="rname">${esc(r.room)}</span><span class="type">${TYPE[T]}</span>${isNext?`<span class="type nx">Next</span>`:""}${from?`<span class="type" style="color:#c1baff;background:rgba(193,186,255,.12)">⇄ ${dayLbl(from)}</span>`:""}</span>
-          <span class="rfor">${r.end?`<b class="ends">Ends ${esc(r.end)}</b> · `:""}${esc(forOf(r))}${flags.length?` · <span class="fl">⚑ ${flags.length}</span>`:""}${ds.length?` · 🖼`:""}</span>${R.s.done||R.n||R.s.prob?R.pill:""}</span>
+          <span class="rfor">${r.end?`<b class="ends">Ends ${esc(r.end)}</b> · `:""}${esc(forOf(r))}${ds.length?` · 🖼`:""}</span>${R.s.done||R.n||R.s.prob?R.pill:""}</span>
         <span class="chev" aria-hidden="true">${open?"▴":"▾"}</span></button>
       <div class="rbody">
-        ${(flags.length||r.next)?`<div class="tags">${r.next?`<span class="tag next">Next: ${esc(r.next)}</span>`:""}${flags.map(f=>`<span class="tag flag">⚑ ${esc(f)}</span>`).join("")}</div>`:""}
+        ${r.next?`<div class="tags"><span class="tag next">Next: ${esc(r.next)}</span></div>`:""}
         ${R.s.prob&&!R.s.done?`<div class="probline">⚠ ${esc(R.s.prob.what)}${R.s.prob.note?` — ${esc(R.s.prob.note)}`:""} · ${esc(R.s.prob.by)} ${esc(R.s.prob.at)}</div>`:""}
         ${open&&ds.length?`<div class="diags">${ds.map((f,j,a)=>`<button class="diag-prev" data-diag="${esc(f)}" data-room="${esc(r.room)}"><img src="${previewOf(f)}" alt="${esc(r.room)} diagram"><span>${a.length>1?`Diagram ${j+1} of ${a.length}`:"Diagram"}<em style="font-style:normal">Tap to enlarge ↗</em></span></button>`).join("")}</div>`:""}
         <ul class="items"${lead?` data-isort="${id}"`:""}>${R.list.map(x=> lead && EDITING == id+"|"+x.key
@@ -1385,8 +1385,6 @@ function renderCap(d) {
   const probs = list.filter(x=>x.R.s.prob&&!x.R.s.done);
   if (probs.length) h += `<div class="sec">Needs you</div>` + probs.map(x=>`<div class="flagrow prob"><b>⚠ ${esc(x.r.room)}</b> — ${esc(x.R.s.prob.what)}${x.R.s.prob.note?`: “${esc(x.R.s.prob.note)}”`:""} <span style="color:var(--t3)">· ${esc(x.R.s.prob.by)} ${esc(x.R.s.prob.at)}</span>
       ${WHO&&LEAD(WHO.role)?`<div><button class="resolve" data-resolve="${x.o}|${x.i}">Mark resolved</button></div>`:""}</div>`).join("");
-  const flags = list.filter(x=>(x.r.flags||[]).length);
-  if (flags.length) h += `<div class="sec">Check before the shift</div>` + flags.map(x=>`<div class="flagrow"><b>⚑ ${esc(x.r.room)}</b> — ${x.r.flags.map(esc).join(" · ")}</div>`).join("");
   const lead = EDIT();
   if (WHO && LEAD(WHO.role) && !lead) h += `<div class="phone-note">🖥 Editing the list is on desktop — open Banquet Bot on a computer to reorder, edit, switch Set/Refresh, cancel or move rooms.</div>`;
   h += `<div class="sec">Rooms in setup order${lead?` <span style="text-transform:none;letter-spacing:0;color:var(--t4)">· drag ⠿ to reorder</span>`:""}</div><div class="sortlist" data-sortlist="${d.iso}">` + list.map((x,k)=>{ const id = x.o+"|"+x.i, dv = x.R.s.diag;
@@ -1825,7 +1823,7 @@ function printDay(iso, who, inclTasks) {
     return `<tr><td class="n">${i+1}</td>
       <td class="room"><div class="tyb ty-${tOf(o, r)}">${TYPE[tOf(o, r)].toUpperCase()}</div><b>${esc(r.room)}</b><div class="ty">${r.end?`ends ${esc(r.end)}`:""}${from?`${r.end?" · ":""}moved from ${dayLbl(from)}`:""}</div><div class="for">${esc(r.for)}</div></td>
       <td class="set"><ul>${listOf(o, r).map(x=>`<li>☐ ${esc(x.text)}</li>`).join("")}</ul>
-        ${r.next?`<div class="nx">Next: ${esc(r.next)}</div>`:""}${(r.flags||[]).map(f=>`<div class="fl">⚑ ${esc(f)}</div>`).join("")}
+        ${r.next?`<div class="nx">Next: ${esc(r.next)}</div>`:""}
         </td></tr>`;
   }).join("");
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Housemen ${md(iso)}${who ? " — " + esc(who) : ""} — ${esc(d.target)}</title><style>
