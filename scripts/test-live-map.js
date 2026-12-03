@@ -10,6 +10,7 @@ assert(!/fetch\(/.test(script), 'map must not pull the full rundown');
 const DATA = JSON.parse(script.match(/var DATA = (\{.*\});/)[1]);
 const rooms = d => [...Object.values(DATA.days[d].ev), ...DATA.days[d].off];
 for (const d of ['2026-10-27', '2026-10-28']) {
+  if (!DATA.days[d]) { console.log(`SKIP: ${d} is no longer on the live map, Bobcat and Galderma checks not run.`); continue; }
   const bobcat = DATA.days[d].off.find(e => /Bobcat/.test(e.g));
   assert(!bobcat.s.some(l => l[2] === 'nofb'), `${d} Bobcat still shows No F&B`);
   assert.deepEqual(bobcat.s, [['8–5', 'Continuous Break', 'bev']], `${d} Bobcat should show its one break name only`);
