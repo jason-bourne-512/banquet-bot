@@ -144,17 +144,14 @@
         ".bb-walker.jump img{animation:bbJump .5s ease-out 2!important}" +
         ".bb-woof{position:fixed!important;z-index:10000;padding:7px 12px;border-radius:16px;background:#fff;color:#c2367a;font:900 15px/1.1 Manrope,Arial,sans-serif;" +
         "box-shadow:0 6px 18px #0008;border:2px solid #ff8fc4;pointer-events:none;white-space:nowrap;transform:translateX(-50%);animation:bbWoof 1.6s ease-out forwards!important}" +
-        "@keyframes bbWoof{0%{opacity:0;scale:.5}15%{opacity:1;scale:1.12}25%{scale:1}80%{opacity:1}100%{opacity:0;translate:0 -14px}}",
-      walker: "img/me/hilnery-pup.svg",
-      bark: ["Woof! 🐾", "Arf arf! 💕", "Woof woof!", "Yip! 🎀", "Bork! 🐶"]   // tap the pup (or wait ~15–30s): it stops, hops and barks
+        "@keyframes bbWoof{0%{opacity:0;scale:.5}15%{opacity:1;scale:1.12}25%{scale:1}80%{opacity:1}100%{opacity:0;translate:0 -14px}}"
     },
     // Alex (AV Manager): his portrait (img/me, original art) big on Home, small in the badge everywhere else. No palette change.
     alex: {
       label: "ALEX · AV",
-      img: "img/me/alex.svg?v=6",
-      // Home only: a big avatar card under the header; now and then it flips to the beer-and-hangover version for a few seconds.
-      // Pants-drop (Jason 2026-11-17): pink shirt + polka-dot tie, slacks fall and show red polka-dot boxers. Picked 2 of 3 swaps; the hangover look the rest.
-      hero: {src: "img/me/alex.svg?v=6", alt: "img/me/alex-pants.svg?v=1", alts: ["img/me/alex-pants.svg?v=1", "img/me/alex-pants.svg?v=1", "img/me/alex-drunk.svg?v=2"], caption: "ALEX · AV MANAGER"},
+      img: "img/me/alex.svg?v=7",
+      // Home only: a big avatar card under the header.
+      hero: {src: "img/me/alex.svg?v=7", caption: "ALEX · AV MANAGER"},
       css: BADGE + ".bb-me-badge{color:#dcecff;background:linear-gradient(135deg,#1f4f8f,#0f2442);border:1px solid #8bd1ff88}" +
         ".bb-hero{display:flex;flex-direction:column;align-items:center;margin:10px auto 18px;padding:14px 14px 12px;max-width:320px;" +
         "border-radius:20px;background:radial-gradient(ellipse at 50% 30%,#3d7fd055,transparent 70%),#0f1c2899;border:1px solid #8bd1ff44;box-shadow:0 8px 26px #0008}" +
@@ -168,8 +165,6 @@
     // Gema: anime night — sakura petals drifting over a pink/lavender sky, and a chibi fox spirit (original art) that cheers her on.
     gema: {
       label: "GEMA · がんばって",
-      img: "img/me/gema-kitsune.svg",
-      pet: "img/me/gema-kitsune.svg",
       sakura: true,
       tint: {color: "#a24fc2", opacity: .38},
       petZ: 9999,   // fox + its bubble sit above the tint so they keep their own colors
@@ -200,11 +195,9 @@
     // Live look: a faint wallpaper behind every page. Sidebar card + "focus" moment exist behind ?lion=card|focus|all.
     hector: {
       label: "HECTOR · ENFÓCATE",
-      img: "img/me/hector-lion-sm.jpg",
-      lion: true,
       css: BADGE + ".bb-me-badge{color:#f6b13a;border:1px solid #f6b13a88;background:linear-gradient(135deg,#1b1410,#0b0a09)}" +
         ".bb-me-badge img{border-radius:50%!important;width:18px!important;object-fit:cover}" +
-        ".bb-lion-wall{position:fixed!important;inset:0;z-index:9990;pointer-events:none;background:url(img/me/hector-lion.jpg) center 38%/cover no-repeat;opacity:.11;filter:saturate(.9)}" +
+        ".bb-lion-wall{position:fixed!important;inset:0;z-index:9990;pointer-events:none;background:none;opacity:.11;filter:saturate(.9)}" +
         "html.bbd .bb-lion-wall{left:var(--bbd-side)!important;top:58px!important}" +
         ".bb-lion-card{margin:10px 12px 0;border-radius:12px;overflow:hidden;border:1px solid #f6b13a55;box-shadow:0 6px 22px #0009;position:relative;cursor:pointer}" +
         ".bb-lion-card img{display:block;width:100%;height:auto;filter:saturate(1.05)}" +
@@ -304,9 +297,6 @@
       label: "FRANCISCO · LA VINOTINTO",
       img: "img/flag-venezuela.svg",
       aurora: true,
-      pet: "img/me/francisco-cockatiel.svg",   // his cockatiel (original art): bobs and sways
-      petFly: "img/me/francisco-cockatiel-fly.svg",   // the same bird in flight, wings flapping (used for the fly lap)
-      birdMoments: true,   // every ~20–40s (and on tap) one random moment: fly a lap, dance, whistle, spin, peek or hop (see birdLoop)
       tint: {color: "#9e1f45", opacity: .45},
       css: palette("#f2c14e", "rgba(242,193,78,.14)", "#1a070d", "#2a0d17", "#3a1220", "rgba(242,193,78,.14)", "rgba(242,193,78,.38)") +
         "body::before{background:radial-gradient(ellipse at 100% 0,#7b1e3a99,transparent 52%),radial-gradient(ellipse at 0 100%,#f2c14e1f,transparent 55%),#1a070d!important}" +
@@ -351,14 +341,6 @@
     // No palette change: her rose accent comes from the Housemen page.
     lisa: {
       label: "LISA · PURO SAN ANTONIO",
-      img: "img/me/lisa-san-antonio.svg",
-      mark: {src: "img/me/lisa-san-antonio.svg", opacity: .08},
-      // Only one monkey now (Jason 2026-11-06): the one pointing at the new BEO Issues tab, gone for good once she opens it.
-      // The vine monkey, walker, monkey moments and Desktop-button pointer are off; their art and styles stay in case they come back.
-      // Back 2026-11-17 (Jason): a monkey swings on a vine across the top of every page and drops one big banana; tap the banana and it puffs away,
-      // then another drops ~6s later (see swingerLoop).
-      swinger: "img/me/lisa-monkey.svg",
-      pointNew: "img/me/lisa-monkey-walk.svg",   // desktop side panel or phone Home button: points at BEO Issues until she opens it (see pointToIssues)
       css: BADGE + ".bb-me-badge{color:#ffd1e4;background:linear-gradient(135deg,#5a1f3a,#2a0f1d);border:1px solid #ff9ec788}" +
         "@keyframes bbVineIn{from{transform:translateY(-110%)}to{transform:none}}" +
         // swinger (2026-11-17): vine across the top, monkey swings end to end, one big banana
@@ -466,10 +448,7 @@
     // Diana (Senior Events Manager): H-Town · Space City — Houston skyline with a launch (img/me, original art).
     diana: {
       label: "DIANA · H-TOWN · SPACE CITY",
-      img: "img/me/diana-houston.svg",
-      bear: /live-map\.html$/,   // Live Map: a Houston bear in a red jersey drops by now and then (see bearLoop)
-      pointNew: "img/me/diana-bear-wave.svg",   // desktop: points at the new BEO Issues tab until she opens it (see pointToIssues)
-      // Standard site background (Jason 2026-11-06): the Space City skyline watermark, violet tint and lavender palette are gone; badge + bear stay.
+      // Standard site background (Jason 2026-11-06): the Space City skyline watermark, violet tint and lavender palette are gone; badge stays.
       css: BADGE +
         ".bb-me-badge{color:#efe6ff;background:linear-gradient(135deg,#4a3880,#1f1838);border:1px solid #cbb4ff88}" +
         // Bear moments sit above the hue tint (9998) so the jersey stays red.
@@ -990,12 +969,6 @@
     };
     next(4000 + Math.random() * 4000);
   }
-  // Alex gym day (Jason 2026-11-06): the shirtless flexing portrait (img/me/alex-buff.svg) for Fri 11/6 only, back to the dress shirt after midnight.
-  try {
-    if (new Date().toLocaleDateString("en-CA", {timeZone: "America/Chicago"}) == "2026-11-06") {
-      THEMES.alex.img = "img/me/alex-buff.svg?v=1"; THEMES.alex.hero.src = "img/me/alex-buff.svg?v=1";
-    }
-  } catch (e) {}
   function apply(key) {
     var old = document.getElementById("bb-me-theme"); if (old) old.remove();
     var oldB = document.querySelector(".bb-me-badge"); if (oldB) oldB.remove();
