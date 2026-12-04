@@ -341,7 +341,15 @@
     // No palette change: her rose accent comes from the Housemen page.
     lisa: {
       label: "LISA · PURO SAN ANTONIO",
+      img: "img/me/lisa-monkey.svg?v=1",
+      hero: {src: "img/me/lisa-monkey.svg?v=1", caption: "LISA · PURO SAN ANTONIO"},
       css: BADGE + ".bb-me-badge{color:#ffd1e4;background:linear-gradient(135deg,#5a1f3a,#2a0f1d);border:1px solid #ff9ec788}" +
+        ".bb-hero{display:flex;flex-direction:column;align-items:center;margin:10px auto 18px;padding:14px 14px 12px;max-width:320px;" +
+        "border-radius:20px;background:radial-gradient(ellipse at 50% 30%,#ff9ec755,transparent 70%),#1d0f1899;border:1px solid #ff9ec744;box-shadow:0 8px 26px #0008}" +
+        ".bb-hero img{display:block;width:clamp(190px,58vw,250px);height:auto;border:0;border-radius:0;background:none;margin:0;padding:0;box-shadow:none;" +
+        "filter:drop-shadow(0 6px 14px #000a);animation:bbHeroIn .7s cubic-bezier(.3,1.4,.5,1) both}" +
+        ".bb-hero b{margin-top:6px;font:800 12px/1.2 Manrope,Arial,sans-serif;letter-spacing:2px;color:#ffd1e4}" +
+        "@keyframes bbHeroIn{from{opacity:0;transform:translateY(14px) scale(.9)}to{opacity:1;transform:none}}" +
         "@keyframes bbVineIn{from{transform:translateY(-110%)}to{transform:none}}" +
         // swinger (2026-11-17): vine across the top, monkey swings end to end, one big banana
         ".bb-vine{position:fixed;top:0;left:0;right:0;height:6px;z-index:9995;pointer-events:none;background:repeating-linear-gradient(90deg,#3e7d2c 0 18px,#2f6121 18px 30px)}" +
@@ -448,9 +456,17 @@
     // Diana (Senior Events Manager): H-Town · Space City — Houston skyline with a launch (img/me, original art).
     diana: {
       label: "DIANA · H-TOWN · SPACE CITY",
+      img: "img/me/diana-bear.svg?v=1",
+      hero: {src: "img/me/diana-bear.svg?v=1", caption: "DIANA · H-TOWN · SPACE CITY"},
       // Standard site background (Jason 2026-11-06): the Space City skyline watermark, violet tint and lavender palette are gone; badge stays.
       css: BADGE +
         ".bb-me-badge{color:#efe6ff;background:linear-gradient(135deg,#4a3880,#1f1838);border:1px solid #cbb4ff88}" +
+        ".bb-hero{display:flex;flex-direction:column;align-items:center;margin:10px auto 18px;padding:14px 14px 12px;max-width:320px;" +
+        "border-radius:20px;background:radial-gradient(ellipse at 50% 30%,#cbb4ff55,transparent 70%),#1f183899;border:1px solid #cbb4ff44;box-shadow:0 8px 26px #0008}" +
+        ".bb-hero img{display:block;width:clamp(190px,58vw,250px);height:auto;border:0;border-radius:0;background:none;margin:0;padding:0;box-shadow:none;" +
+        "filter:drop-shadow(0 6px 14px #000a);animation:bbHeroIn .7s cubic-bezier(.3,1.4,.5,1) both}" +
+        ".bb-hero b{margin-top:6px;font:800 12px/1.2 Manrope,Arial,sans-serif;letter-spacing:2px;color:#efe6ff}" +
+        "@keyframes bbHeroIn{from{opacity:0;transform:translateY(14px) scale(.9)}to{opacity:1;transform:none}}" +
         // Bear moments sit above the hue tint (9998) so the jersey stays red.
         ".bb-bear{position:fixed;z-index:9999;pointer-events:none;width:clamp(92px,10vw,140px)}" +
         ".bb-bear img{display:block;width:100%;height:auto;border:0;border-radius:0;background:none;margin:0;padding:0;box-shadow:none;filter:drop-shadow(0 5px 10px #000a)}" +
