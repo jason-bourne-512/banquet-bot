@@ -341,8 +341,8 @@
     // No palette change: her rose accent comes from the Housemen page.
     lisa: {
       label: "LISA · PURO SAN ANTONIO",
-      img: "img/me/lisa-monkey.svg?v=2",
-      hero: {src: "img/me/lisa-monkey.svg?v=2", caption: "LISA · PURO SAN ANTONIO"},
+      img: "img/me/lisa-monkey.svg?v=3",
+      hero: {src: "img/me/lisa-monkey.svg?v=3", caption: "LISA · PURO SAN ANTONIO"},
       css: BADGE + ".bb-me-badge{color:#ffd1e4;background:linear-gradient(135deg,#5a1f3a,#2a0f1d);border:1px solid #ff9ec788}" +
         ".bb-hero{display:flex;flex-direction:column;align-items:center;margin:10px auto 18px;padding:14px 14px 12px;max-width:320px;" +
         "border-radius:20px;background:radial-gradient(ellipse at 50% 30%,#ff9ec755,transparent 70%),#1d0f1899;border:1px solid #ff9ec744;box-shadow:0 8px 26px #0008}" +
@@ -456,8 +456,8 @@
     // Diana (Senior Events Manager): H-Town · Space City — Houston skyline with a launch (img/me, original art).
     diana: {
       label: "DIANA · H-TOWN · SPACE CITY",
-      img: "img/me/diana-bear.svg?v=2",
-      hero: {src: "img/me/diana-bear.svg?v=2", caption: "DIANA · H-TOWN · SPACE CITY"},
+      img: "img/me/diana-bear.svg?v=3",
+      hero: {src: "img/me/diana-bear.svg?v=3", caption: "DIANA · H-TOWN · SPACE CITY"},
       // Standard site background (Jason 2026-11-06): the Space City skyline watermark, violet tint and lavender palette are gone; badge stays.
       css: BADGE +
         ".bb-me-badge{color:#efe6ff;background:linear-gradient(135deg,#4a3880,#1f1838);border:1px solid #cbb4ff88}" +
