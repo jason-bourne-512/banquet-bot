@@ -60,10 +60,10 @@ for (const [date, day] of Object.entries(DATA.days)) {
   if (date < FROM) continue;
   const ghostRooms = (day.ghosts || []).map(g => key(path.basename(g[4]).replace(/^g_/, '').split(/from/i)[0]));
   ghostRooms.forEach((g, i) => {
-    if (!rdHas(date, g)) errors.push(`[E1] ${date}  Live Map overlay ${path.basename(day.ghosts[i][4])} has no Rundown diagram for that room — add the PDF to diagrams/ and the card`);
+    if (!rdHas(date.slice(0, 10), g)) errors.push(`[E1] ${date}  Live Map overlay ${path.basename(day.ghosts[i][4])} has no Rundown diagram for that room — add the PDF to diagrams/ and the card`);
   });
   for (const room of Object.keys(day.ev || {})) {
-    if (rdHas(date, room) && !ghostRooms.some(g => g === key(room) || key(room).startsWith(g) || g.startsWith(key(room))))
+    if (rdHas(date.slice(0, 10), room) && !ghostRooms.some(g => g === key(room) || key(room).startsWith(g) || g.startsWith(key(room))))
       warns.push(`[W1] ${date}  ${room}: Rundown has a diagram, Live Map has no overlay`);
   }
 }
