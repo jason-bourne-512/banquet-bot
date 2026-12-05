@@ -572,7 +572,7 @@
       });
     }
     if (kind === "elements") {
-      fact("BEO notes", "Plated dinner for 254 in Primrose ABC, 6:45 to 8:00. First course walked: traditional house salad. Entrees: 172 grilled center cut filet, 69 herb seared Statler chicken, 13 ratatouille stuffed eggplant. Desserts walked, alternating carrot cake and red velvet. No presets for salads or desserts. Rolls and butter. Favorite Brands bar 5:00 to 10:30 with Vista Point chardonnay and cabernet, three bartenders plus extra hours. Two sauce-free plates: Hazem on chicken, Ibraheem on steak. Green entree card says cauliflower; the event order is eggplant.");
+      fact("BEO notes", "Plated dinner for 254 in Primrose ABC, 6:40 to 8:00. First course walked: traditional house salad. Entrees: 172 grilled center cut filet, 69 herb seared Statler chicken, 13 ratatouille stuffed eggplant. Desserts walked, alternating carrot cake and red velvet. No presets for salads or desserts. Rolls and butter. Favorite Brands bar 5:00 to 10:30 with Vista Point chardonnay and cabernet, three bartenders plus extra hours. Two sauce-free plates: Hazem on chicken, Ibraheem on steak. Green entree card says cauliflower; the event order is eggplant.");
       addQ(questions, asked, mgr, "The green entree card says cauliflower, but the event order is ratatouille stuffed eggplant. Which should we follow?");
       addQ(questions, asked, "the contact", "Where do the two sauce-free plates go: Hazem on chicken and Ibraheem on steak?");
       addQ(questions, asked, mgr, "Who calls salad and entree?");
@@ -747,7 +747,7 @@
       speak(lines, "Tonight 12 Elements is in Primrose ABC for a holiday party. We are plating dinner for 254. " + who + " is the manager.");
       speak(lines, "The room is mixed rounds of 10 and 12 to fit 254, no linen, half holiday centerpieces and half floating candles. There is an 8x18 stage with a stair, performer chairs and a podium, a Christmas tree near the stage, and a 21x21 dance floor. Three registration tables, five highboys in the foyer, two bars in the ballroom and one in the foyer.");
       speak(lines, "The Favorite Brands bar runs 5:00 to 10:30, five and a half hours, with Vista Point chardonnay and cabernet, beer, and three bartenders plus extra bartender hours. [ask] whether the wine needs to be chilled. If it does, assign chilling it to a server as side work.", false);
-      speak(lines, "Dinner is 6:45 to 8:00. Salads and desserts are not pre-set; they get walked. Rolls and butter can go down ahead of service.");
+      speak(lines, "Dinner is 6:40 to 8:00. Salads and desserts are not pre-set; they get walked. Rolls and butter can go down ahead of service.");
       speak(lines, "First course is the traditional house salad: romaine, garlic herb croutons, tomato, cucumber, ranch and balsamic. Then the entrees: 172 grilled center cut filet with St. Andre potato and mushroom and cipollini ragout; 69 herb seared Statler chicken with sundried tomato and fontina smashed potato and chicken demi-glace; and 13 ratatouille stuffed eggplant with arrabiata. Guests have color cards, red for steak, blue for chicken, and green marked cauliflower, but the vegetarian plate is actually the eggplant. [ask] " + who + " to confirm what the green card should read. Dessert is walked, alternating half carrot cake and half red velvet.", false);
       speak(lines, "Two plates come out sauce-free: Hazem on chicken, Ibraheem on steak. [ask] the contact where those two plates go. " + ALLERGY_CAPTAIN_DROP, false);
       speak(lines, "Kitchen fire times: [ask].", false);
