@@ -210,7 +210,8 @@
   var PRIM = {A: 1, B: 2, C: 1, D: 1};
   var OWN = {Bluebell: 1, Buttercup: 1};   // boardrooms: own directional, never a door sign   // Primrose A = 1 door sign, B always 2 (Jason 2026-11-06)
   function parseRoom(r) {
-    var m = ROOM_RE.exec(r.trim()); if (!m) return null;
+    // event orders write the whole ballroom as "Primrose Ballroom": same as plain Primrose (all four sections)
+    var m = ROOM_RE.exec(r.trim().replace(/^Primrose\s+Ballroom$/i, "Primrose")); if (!m) return null;
     var name = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
     if (/^barton foyer$/i.test(m[1])) name = "Barton Foyer";
     var letters = (m[2] || "").toUpperCase().replace(/[^A-D]/g, "");
